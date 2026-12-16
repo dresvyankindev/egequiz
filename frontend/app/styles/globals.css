@@ -1,0 +1,181 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+@plugin "@tailwindcss/typography";
+
+:root {
+  --bg-root: #f5f6fa;
+  --bg-ascend: #ffffff;
+  --bg-raised: #eceef5;
+  --bg-subtle: #e3e6f0;
+  --fg: #12141a;
+  --fg-muted: #5b6270;
+  --fg-subtle: #848c9c;
+  --border: #e1e4ee;
+  --control-border: #c5cbd9;
+  --focus: #1f7ee5;
+  --accent: #181b22;
+  --accent-hover: #2b303c;
+  --accent-foreground: #ffffff;
+  --quiz-title-start: #d42ad0;
+  --quiz-title-end: #1f7ee5;
+  --brand-cyan: #00a89b;
+  --status-success: #15803d;
+  --status-success-bg: #e6f7ed;
+  --status-warning: #b45309;
+  --status-warning-bg: #fef3dc;
+  --status-danger: #dc2626;
+  --status-danger-bg: #fdecec;
+}
+
+:root[data-theme="dark"] {
+  --bg-root: #111111;
+  --bg-ascend: #1b1b1b;
+  --bg-raised: #262626;
+  --bg-subtle: #2f2f2f;
+  --fg: #f4f4f4;
+  --fg-muted: #a8a8b3;
+  --fg-subtle: #71717a;
+  --border: #323236;
+  --control-border: #52525b;
+  --focus: #c7c7c7;
+  --accent: #ededed;
+  --accent-hover: #ffffff;
+  --accent-foreground: #141414;
+  --quiz-title-start: #ec40e6;
+  --quiz-title-end: #2791ef;
+  --brand-cyan: #00ffe1;
+  --status-success: #34d399;
+  --status-success-bg: #132a20;
+  --status-warning: #fbbf24;
+  --status-warning-bg: #2e2211;
+  --status-danger: #f87171;
+  --status-danger-bg: #2e1619;
+}
+
+@theme inline {
+  --font-sans: var(--font-google);
+  --font-code: var(--font-code);
+  --font-title: var(--font-title);
+  --font-brand: var(--font-brand);
+
+  --color-bg-root: var(--bg-root);
+  --color-bg-ascend: var(--bg-ascend);
+  --color-bg-raised: var(--bg-raised);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-border: var(--border);
+  --color-control-border: var(--control-border);
+  --color-focus: var(--focus);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-quiz-title-start: var(--quiz-title-start);
+  --color-quiz-title-end: var(--quiz-title-end);
+  --color-brand-cyan: var(--brand-cyan);
+  --color-status-success: var(--status-success);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-bg: var(--status-danger-bg);
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-root);
+    color: var(--fg);
+  }
+}
+
+.markdown {
+  --tw-prose-body: var(--fg);
+  --tw-prose-headings: var(--fg);
+  --tw-prose-bold: var(--fg);
+  --tw-prose-links: var(--quiz-title-end);
+  --tw-prose-code: var(--fg);
+  --tw-prose-pre-bg: var(--bg-raised);
+  --tw-prose-quotes: var(--fg-muted);
+  --tw-prose-quote-borders: var(--border);
+  --tw-prose-hr: var(--border);
+  --tw-prose-bullets: var(--fg-muted);
+  --tw-prose-counters: var(--fg-muted);
+
+  & pre {
+    @apply bg-bg-ascend p-1 border border-border text-sm font-code font-light rounded-lg size-max;
+  }
+  
+  & code::after, 
+  & code::before {
+    @apply content-none;
+  }
+}
+
+.exercise-markdown {
+  & table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    font-size: 0.9em;
+  }
+
+  & thead {
+    background-color: color-mix(in srgb, var(--bg-raised) 70%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+
+  & th,
+  & td {
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+    text-align: center;
+    vertical-align: middle;
+    min-width: 2.5rem;
+  }
+
+  & th:first-child,
+  & td:first-child {
+    padding-inline-start: 0.75rem;
+  }
+
+  & th:last-child,
+  & td:last-child {
+    border-right: 0;
+    padding-inline-end: 0.75rem;
+  }
+
+  & tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  & th:empty::before,
+  & td:empty::before {
+    content: '\00a0';
+  }
+}
+
+.dots {
+  background-color: transparent;
+  background-image:
+    linear-gradient(to right, currentColor 1px, transparent 1px),
+    linear-gradient(to bottom, currentColor 1px, transparent 1px);
+  background-size: 4em 4em;
+  background-repeat: repeat;
+}
+
+.auth-grid-bg {
+  background-image:  linear-gradient(currentColor 2px, transparent 2px), linear-gradient(to right, currentColor 2px, transparent 2px);
+  background-size: 80px 80px;
+  animation: drift 100s linear infinite;
+}
+
+@keyframes drift {
+  0% {
+    background-position: 0%;
+  }
+  100% {
+    background-position: 100%;
+  }
+}

@@ -1,0 +1,408 @@
+// use prisma-8
+
+model User {
+  id              Int          @id @default(autoincrement())
+
+  provider        AuthProvider
+  providerSubject String?
+
+  username        String       @unique
+  firstName       String?
+  lastName        String?
+  grade           Int?      
+
+  password        String?
+
+  avatarUrl       String?
+  avatarPublicId  String?
+
+  role            Role         @default(DEFAULT)
+
+  stats           UserStats?
+  subjectStats    UserSubjectStats[]
+  categoryStats   UserCategoryStats[]
+  dailyStats      UserDailyStats[]
+
+  attempts          Attempt[]
+  gamePlayers       GamePlayer[]
+  hostedGames       Game[]
+  reportedExercises ExerciseReport[] @relation("ReportedExerciseReports")
+  resolvedReports   ExerciseReport[] @relation("ResolvedExerciseReports")
+
+  createdAt       DateTime     @default(now()) @onCreate(now())
+  updatedAt       temporal.UpdatedAt
+
+  @@unique([provider, providerSubject])
+}
+
+model Subject {
+  id          Int        @id @default(autoincrement())
+
+  slug        String     @unique 
+  name        String     @unique
+  description String?
+  iconUrl     String?
+
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+
+  categories  Category[]
+  exercises   Exercise[]
+
+  createdAt   DateTime   @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+}
+
+model Category {
+  id          Int        @id @default(autoincrement())
+  subjectId   Int
+
+  number      Int        
+  name        String     
+  description String?
+  maxPoints   Int        @default(1) 
+
+  subject     Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  exercises   Exercise[]
+
+  @@unique([subjectId, number])
+  @@unique([id, subjectId]) 
+  @@index([subjectId])
+}
+
+model Exercise {
+  id          Int          @id @default(autoincrement())
+  subjectId   Int         
+  categoryId  Int
+  sourceId    String?      @unique
+
+  type        ExerciseType
+  content     String       
+  imageUrl      String?    
+  imagePublicId String?
+
+  acceptedAnswers String[]
+
+  explanation String?      
+  difficulty  Difficulty   @default(AVERAGE)
+  timeLimitSec Int         @default(60)
+
+  isActive       Boolean      @default(true)
+  manuallyEdited Boolean      @default(false)
+
+  category    Category     @relation(fields: [categoryId, subjectId], references: [id, subjectId], onDelete: Restrict)
+  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  options     ExerciseOption[]
+  attachments ExerciseAttachment[]
+  attempts    Attempt[]
+  rounds      GameRound[]
+  reports     ExerciseReport[]
+
+  createdAt   DateTime     @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+
+  @@index([subjectId, isActive])
+  @@index([categoryId, isActive])
+  @@index([categoryId, difficulty])
+}
+
+model ExerciseOption {
+  id          Int      @id @default(autoincrement())
+  exerciseId  Int
+
+  text        String
+  isCorrect   Boolean  @default(false)
+  sortOrder   Int      @default(0)
+
+  exercise    Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([exerciseId])
+}
+
+model ExerciseAttachment {
+  id         Int      @id @default(autoincrement())
+  exerciseId Int
+
+  fileName   String
+  url        String
+  publicId   String?
+  mimeType   String?
+  sizeBytes  Int?
+
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([exerciseId, fileName])
+  @@index([exerciseId])
+}
+
+model Game {
+  id             Int        @id @default(autoincrement())
+  code           String     @unique
+
+  status         GameStatus @default(WAITING)
+
+  hostId         Int?
+
+  maxPlayers     Int        @default(4)
+  questionsCount Int        @default(10)
+
+  host           User?      @relation(fields: [hostId], references: [id], onDelete: SetNull)
+
+  subjects       GameSubject[]
+  categories     GameCategory[]
+  players        GamePlayer[]
+  rounds         GameRound[]
+  attempts       Attempt[]
+
+  allowRetry     Boolean    @default(false)
+  enableChat     Boolean    @default(true)
+
+  difficulty     Difficulty? 
+
+  createdAt      DateTime   @default(now()) @onCreate(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  @@index([status])
+  @@index([hostId])
+}
+
+model GameSubject {
+  id        Int     @id @default(autoincrement())
+  gameId    Int
+  subjectId Int
+
+  game      Game    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, subjectId])
+  @@index([subjectId])
+}
+
+model GameCategory {
+  id         Int      @id @default(autoincrement())
+  gameId     Int
+  categoryId Int
+
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, categoryId])
+  @@index([categoryId])
+}
+
+model GamePlayer {
+  id           Int      @id @default(autoincrement())
+  gameId       Int
+  userId       Int
+
+  score        Int      @default(0)
+  correctCount Int      @default(0)
+  place        Int?     
+
+  game         Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  joinedAt     DateTime @default(now()) @onCreate(now())
+  leftAt       DateTime?
+
+  @@unique([gameId, userId])
+  @@index([userId])
+}
+
+model GameRound {
+  id         Int       @id @default(autoincrement())
+  gameId     Int
+  exerciseId Int
+
+  order      Int
+  startedAt  DateTime?
+  endedAt    DateTime?
+
+  game       Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  exercise   Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  attempts   Attempt[]
+
+  @@unique([gameId, order])
+  @@index([exerciseId])
+}
+
+model Attempt {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  exerciseId  Int
+
+  subjectId   Int
+  categoryId  Int
+
+  gameId      Int?
+  roundId     Int?
+
+  isCorrect   Boolean
+  answerText        String? 
+  selectedOptionIds Int[]   
+  answerTimeMs Int         
+  points      Int      @default(0)
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise    Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  game        Game?     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  round       GameRound? @relation(fields: [roundId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now()) @onCreate(now())
+
+  @@unique([roundId, userId]) 
+  @@index([userId, createdAt])
+  @@index([userId, subjectId])
+  @@index([userId, categoryId])
+  @@index([exerciseId])
+  @@index([gameId])
+}
+
+model UserStats {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @unique
+
+  gamesPlayed    Int       @default(0)
+  gamesWon       Int       @default(0)
+
+  correctAnswers Int       @default(0)
+  wrongAnswers   Int       @default(0)
+  totalTimeMs    BigInt(as: number) @default(0)
+
+  currentStreak  Int       @default(0) 
+  bestStreak     Int       @default(0)
+
+  lastPlayedAt   DateTime?
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSubjectStats {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  subjectId      Int
+
+  correctAnswers Int       @default(0)
+  wrongAnswers   Int       @default(0)
+  totalTimeMs    BigInt(as: number) @default(0)
+  gamesPlayed    Int       @default(0)
+
+  lastAnsweredAt DateTime?
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject        Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subjectId])
+  @@index([subjectId])
+}
+
+model UserCategoryStats {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  categoryId     Int
+  subjectId      Int       
+
+  correctAnswers Int       @default(0)
+  wrongAnswers   Int       @default(0)
+  totalTimeMs    BigInt(as: number) @default(0)
+
+  recentCorrect  Int       @default(0)
+  recentTotal    Int       @default(0)
+
+  lastAnsweredAt DateTime?
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId])
+  @@index([userId, subjectId])
+  @@index([categoryId])
+}
+
+model UserDailyStats {
+  id             Int     @id @default(autoincrement())
+  userId         Int
+  date           Date
+
+  correctAnswers Int     @default(0)
+  wrongAnswers   Int     @default(0)
+  gamesPlayed    Int     @default(0)
+
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model ExerciseReport {
+  id           Int                  @id @default(autoincrement())
+  exerciseId   Int
+  reporterId   Int
+
+  reason       QuestionReportReason
+  description  String?
+  userAnswer   String?
+
+  status       QuestionReportStatus @default(OPEN)
+
+  createdAt    DateTime             @default(now()) @onCreate(now())
+  resolvedAt   DateTime?
+  resolvedById Int?
+
+  exercise     Exercise             @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  reporter     User                 @relation("ReportedExerciseReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy   User?                @relation("ResolvedExerciseReports", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([exerciseId, status])
+  @@index([status, createdAt])
+  @@index([exerciseId, reporterId, status])
+  @@index([resolvedById])
+}
+
+
+enum AuthProvider {
+  CREDENTIALS
+  GOOGLE
+  YANDEX
+}
+
+enum Role {
+  ADMIN
+  DEFAULT
+}
+
+enum Difficulty {
+  EASY
+  AVERAGE
+  HARD
+  EXTREME
+}
+
+enum ExerciseType {
+  SINGLE_CHOICE   
+  MULTIPLE_CHOICE 
+  SHORT_ANSWER   
+}
+
+enum GameStatus {
+  WAITING
+  IN_PROGRESS
+  FINISHED
+  CANCELLED
+}
+
+enum QuestionReportReason {
+  WRONG_ANSWER
+  BROKEN_FORMAT
+  MISSING_MEDIA
+  BAD_EXPLANATION
+  OTHER
+}
+
+enum QuestionReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}

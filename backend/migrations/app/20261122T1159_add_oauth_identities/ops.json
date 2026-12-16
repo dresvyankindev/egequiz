@@ -1,0 +1,233 @@
+[
+  {
+    "id": "renameColumn.Attempt.AnswerTime",
+    "label": "Rename column \"Attempt\".\"AnswerTime\" to \"answerTime\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "answerTime",
+        "table": "Attempt"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"AnswerTime\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Attempt",
+          "AnswerTime"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"AnswerTime\" on \"Attempt\""
+        }
+      },
+      {
+        "description": "ensure column \"answerTime\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Attempt",
+          "answerTime"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"answerTime\" on \"Attempt\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename column \"AnswerTime\" to \"answerTime\"",
+        "sql": "ALTER TABLE \"public\".\"Attempt\" RENAME COLUMN \"AnswerTime\" TO \"answerTime\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"answerTime\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Attempt",
+          "answerTime"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"answerTime\" on \"Attempt\""
+        }
+      },
+      {
+        "description": "verify column \"AnswerTime\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Attempt",
+          "AnswerTime"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"AnswerTime\" on \"Attempt\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.providerSubject",
+    "label": "Add column \"providerSubject\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "providerSubject",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"providerSubject\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "providerSubject"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"providerSubject\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"providerSubject\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"providerSubject\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"providerSubject\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "providerSubject"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"providerSubject\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"providerSubject\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "providerSubject",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.User.password",
+    "label": "Drop NOT NULL on \"User\".\"password\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "password",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"password\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "password"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"password\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"password\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ALTER COLUMN \"password\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"password\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "password",
+          "YES"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.User.User_provider_providerSubject_key",
+    "label": "Add unique constraint on \"User\" (provider, providerSubject)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "User_provider_providerSubject_key",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"User_provider_providerSubject_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "User_provider_providerSubject_key",
+          "public",
+          "\"public\".\"User\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"User_provider_providerSubject_key\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"User_provider_providerSubject_key\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD CONSTRAINT \"User_provider_providerSubject_key\" UNIQUE (\"provider\", \"providerSubject\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"User_provider_providerSubject_key\" exists on (provider, providerSubject)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "User_provider_providerSubject_key",
+          "public",
+          "\"public\".\"User\"",
+          "u",
+          "[\"provider\",\"providerSubject\"]"
+        ]
+      }
+    ]
+  }
+]

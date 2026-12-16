@@ -1,0 +1,13 @@
+www.egequiz.ru {
+	redir https://egequiz.ru{uri} permanent
+}
+
+egequiz.ru {
+	encode zstd gzip
+	reverse_proxy frontend:3000
+}
+
+api.egequiz.ru {
+	encode zstd gzip
+	reverse_proxy backend:3001
+}
