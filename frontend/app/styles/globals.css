@@ -92,27 +92,58 @@
 .markdown {
   --tw-prose-body: var(--fg);
   --tw-prose-headings: var(--fg);
+  --tw-prose-lead: var(--fg-muted);
   --tw-prose-bold: var(--fg);
   --tw-prose-links: var(--quiz-title-end);
   --tw-prose-code: var(--fg);
-  --tw-prose-pre-bg: var(--bg-raised);
+  --tw-prose-pre-bg: var(--bg-ascend);
+  --tw-prose-pre-code: var(--fg);
   --tw-prose-quotes: var(--fg-muted);
   --tw-prose-quote-borders: var(--border);
   --tw-prose-hr: var(--border);
   --tw-prose-bullets: var(--fg-muted);
   --tw-prose-counters: var(--fg-muted);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--border);
+
+  color: var(--fg);
+
+  & :is(h1, h2, h3, h4) {
+    color: var(--fg);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  & :not(pre) > code {
+    @apply bg-bg-raised border border-border px-1.5 py-0.5 rounded-md font-code text-[0.9em] font-normal;
+  }
 
   & pre {
-    @apply bg-bg-ascend p-1 border border-border text-sm font-code font-light rounded-lg size-max;
+    @apply w-full overflow-x-auto bg-bg-ascend p-3.5 border border-border text-sm font-code leading-relaxed rounded-xl;
   }
-  
-  & code::after, 
-  & code::before {
-    @apply content-none;
-  }
-}
 
-.exercise-markdown {
+  & pre code {
+    background-color: transparent;
+    border: 0;
+    padding: 0;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  & code::before,
+  & code::after {
+    content: none;
+  }
+
+  & blockquote {
+    @apply bg-bg-raised/45 border-s-2 border-control-border rounded-e-xl px-4 py-2 not-italic text-fg-muted;
+  }
+
+  & blockquote p:first-of-type::before,
+  & blockquote p:last-of-type::after {
+    content: none;
+  }
+
   & table {
     width: 100%;
     margin: 0;

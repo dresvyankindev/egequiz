@@ -6,7 +6,16 @@ import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: 'ЕГЭ Викторина - главная',
-  description: 'by denver'
+  description: 'by denver',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon.png', type: 'image/png', sizes: '512x512' },
+    ],
+    apple: [
+      { url: '/apple-icon.png', type: 'image/png', sizes: '180x180' },
+    ],
+  },
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

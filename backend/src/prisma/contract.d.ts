@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'268b9d1ea123f0f01e689c505643731239168dd1a095bbf9c0caeea7c9988e65'>;
+  StorageHashBase<'3927f7505fbb7f5ad1e2f0bb1a7d964d10b81ccc9f6052173fb0349b69adf4bb'>;
 export type ExecutionHash =
   ExecutionHashBase<'9fa00552ede8808606641dff0c6accafcbe104b1793b9e91e1cc381b7f9a0aa7'>;
 export type ProfileHash =
@@ -570,12 +570,16 @@ export namespace Models {
     readonly [RelationKeys]?: 'categories' | 'exercises';
   };
   export type public_User = {
+    about: FieldOutputTypes['public']['User']['about'];
     avatarPublicId: FieldOutputTypes['public']['User']['avatarPublicId'];
     avatarUrl: FieldOutputTypes['public']['User']['avatarUrl'];
+    bannerPublicId: FieldOutputTypes['public']['User']['bannerPublicId'];
+    bannerUrl: FieldOutputTypes['public']['User']['bannerUrl'];
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
     firstName: FieldOutputTypes['public']['User']['firstName'];
     grade: FieldOutputTypes['public']['User']['grade'];
     id: FieldOutputTypes['public']['User']['id'];
+    isPrivate: FieldOutputTypes['public']['User']['isPrivate'];
     lastName: FieldOutputTypes['public']['User']['lastName'];
     password: FieldOutputTypes['public']['User']['password'];
     provider: FieldOutputTypes['public']['User']['provider'];
@@ -1989,6 +1993,12 @@ type ContractBase = Omit<
             };
             readonly User: {
               columns: {
+                readonly about: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly avatarPublicId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1996,6 +2006,18 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly avatarUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly bannerPublicId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly bannerUrl: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -2028,6 +2050,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'function';
                     readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly isPrivate: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
                   readonly many: false;
                 };
@@ -3699,11 +3731,23 @@ type ContractBase = Omit<
           };
           readonly User: {
             readonly fields: {
+              readonly about: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly avatarPublicId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly avatarUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly bannerPublicId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly bannerUrl: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -3726,6 +3770,10 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly isPrivate: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly lastName: {
                 readonly nullable: true;
@@ -3863,12 +3911,16 @@ type ContractBase = Omit<
               readonly table: 'User';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly about: { readonly column: 'about' };
                 readonly avatarPublicId: { readonly column: 'avatarPublicId' };
                 readonly avatarUrl: { readonly column: 'avatarUrl' };
+                readonly bannerPublicId: { readonly column: 'bannerPublicId' };
+                readonly bannerUrl: { readonly column: 'bannerUrl' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly firstName: { readonly column: 'firstName' };
                 readonly grade: { readonly column: 'grade' };
                 readonly id: { readonly column: 'id' };
+                readonly isPrivate: { readonly column: 'isPrivate' };
                 readonly lastName: { readonly column: 'lastName' };
                 readonly password: { readonly column: 'password' };
                 readonly provider: { readonly column: 'provider' };

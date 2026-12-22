@@ -7,6 +7,8 @@ export interface UserProfile {
   lastName: string | null
   grade: number | null
   avatarUrl: string | null
+  bannerUrl: string | null
+  role: 'ADMIN' | 'DEFAULT'
 }
 
 export interface UserKpiStats {
@@ -88,6 +90,8 @@ export async function getUserProfile(): Promise<UserProfile | null> {
     lastName: typeof data.lastName === 'string' ? data.lastName : null,
     grade: typeof data.grade === 'number' ? data.grade : null,
     avatarUrl: typeof data.avatarUrl === 'string' ? data.avatarUrl : null,
+    bannerUrl: typeof data.bannerUrl === 'string' ? data.bannerUrl : null,
+    role: data.role === 'ADMIN' ? 'ADMIN' : 'DEFAULT',
   }
 }
 

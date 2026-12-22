@@ -16,12 +16,16 @@ import type { AuthenticatedRequest } from '../auth/session.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { UsersService } from './users.service.js';
 import { BrowserOriginGuard } from '../auth/browser-origin.guard.js';
+import { RequireRoles } from '../auth/roles.guard.js';
 import { UpdateDto } from '../auth/dto/update.dto.js';
 import { SessionService } from '../auth/session.service.js';
 import {
   AVATAR_FIELD,
   AVATAR_MAX_BYTES,
+  BANNER_FIELD,
+  BANNER_MAX_BYTES,
   assertAvatarImage,
+  assertBannerImage,
   type UploadedImage,
 } from './avatar.js';
 
@@ -69,6 +73,30 @@ export class UsersController {
   @UseGuards(SessionGuard, BrowserOriginGuard)
   removeAvatar(@Req() request: AuthenticatedRequest) {
     return this.users.removeAvatar(request.authUser.id);
+  }
+
+  @Put('me/banner')
+  @RequireRoles('ADMIN')
+  @UseGuards(BrowserOriginGuard)
+  @UseInterceptors(
+    FileInterceptor(BANNER_FIELD, {
+      limits: { fileSize: BANNER_MAX_BYTES, files: 1, fields: 0 },
+    }),
+  )
+  async uploadBanner(
+    @UploadedFile() file: UploadedImage | undefined,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const image = assertBannerImage(file);
+    await this.sessions.limit('banner', String(request.authUser.id), 10);
+    return this.users.setBanner(request.authUser.id, image);
+  }
+
+  @Delete('me/banner')
+  @RequireRoles('ADMIN')
+  @UseGuards(BrowserOriginGuard)
+  removeBanner(@Req() request: AuthenticatedRequest) {
+    return this.users.removeBanner(request.authUser.id);
   }
 
   @Get(':username')

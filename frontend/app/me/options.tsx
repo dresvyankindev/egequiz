@@ -544,7 +544,7 @@ const OptionsModal: FC<OptionsModalProps> = ({
               )}
             </Modal.Body>
 
-            <Modal.Footer className="px-5 sm:px-6 py-4 border-t border-border bg-bg-raised/40 flex items-center justify-between gap-3">
+            <Modal.Footer className="px-5 sm:px-6 py-4 border-t border-border flex items-center justify-between gap-3">
               <Button
                 type="button"
                 isDisabled={loggingOut}

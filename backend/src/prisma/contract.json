@@ -1970,6 +1970,13 @@
           },
           "User": {
             "fields": {
+              "about": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "avatarPublicId": {
                 "nullable": true,
                 "type": {
@@ -1978,6 +1985,20 @@
                 }
               },
               "avatarUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "bannerPublicId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "bannerUrl": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
@@ -2012,6 +2033,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "isPrivate": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
                   "kind": "scalar"
                 }
               },
@@ -2220,11 +2248,20 @@
             },
             "storage": {
               "fields": {
+                "about": {
+                  "column": "about"
+                },
                 "avatarPublicId": {
                   "column": "avatarPublicId"
                 },
                 "avatarUrl": {
                   "column": "avatarUrl"
+                },
+                "bannerPublicId": {
+                  "column": "bannerPublicId"
+                },
+                "bannerUrl": {
+                  "column": "bannerUrl"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -2237,6 +2274,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "isPrivate": {
+                  "column": "isPrivate"
                 },
                 "lastName": {
                   "column": "lastName"
@@ -4471,12 +4511,27 @@
                 }
               ],
               "columns": {
+                "about": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "avatarPublicId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
                 },
                 "avatarUrl": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "bannerPublicId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "bannerUrl": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
@@ -4509,6 +4564,15 @@
                   "default": {
                     "expression": "autoincrement()",
                     "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "isPrivate": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
                   },
                   "nullable": false
                 },
@@ -5179,7 +5243,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "268b9d1ea123f0f01e689c505643731239168dd1a095bbf9c0caeea7c9988e65"
+    "storageHash": "3927f7505fbb7f5ad1e2f0bb1a7d964d10b81ccc9f6052173fb0349b69adf4bb"
   },
   "execution": {
     "executionHash": "9fa00552ede8808606641dff0c6accafcbe104b1793b9e91e1cc381b7f9a0aa7",

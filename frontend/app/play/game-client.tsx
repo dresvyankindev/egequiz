@@ -25,7 +25,7 @@ import ReportExerciseModal, {
   type ReportTarget,
 } from './report-exercise-modal';
 import { GameResultsView, RoundReviewView } from './results-view';
-import { Button, Drawer, Kbd } from '@heroui/react';
+import { Button, Kbd } from '@heroui/react';
 import { BiSolidMessageSquareDetail } from 'react-icons/bi';
 import { useMobileKeyboardOpen } from './useMobileKeyboardOpen';
 

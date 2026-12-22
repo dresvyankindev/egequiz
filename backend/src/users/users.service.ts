@@ -28,6 +28,8 @@ type ProfileSource = {
   lastName?: string | null;
   grade?: number | null;
   avatarUrl?: string | null;
+  bannerUrl?: string | null;
+  role: 'ADMIN' | 'DEFAULT';
 };
 
 function toProfile(user: ProfileSource) {
@@ -37,6 +39,8 @@ function toProfile(user: ProfileSource) {
     lastName: user.lastName ?? null,
     grade: user.grade ?? null,
     avatarUrl: user.avatarUrl ?? null,
+    bannerUrl: user.bannerUrl ?? null,
+    role: user.role,
   };
 }
 
@@ -139,6 +143,7 @@ export class UsersService {
     const user = await this.findByName(username);
     await this.users.where({ id: user.id }).delete();
     if (user.avatarPublicId) await this.cloudinary.deleteImage(user.avatarPublicId);
+    if (user.bannerPublicId) await this.cloudinary.deleteImage(user.bannerPublicId);
   }
 
   async findByName(username: string) {
@@ -234,6 +239,53 @@ export class UsersService {
 
     if (current.avatarPublicId) {
       await this.cloudinary.deleteImage(current.avatarPublicId);
+    }
+
+    return toProfile(updated);
+  }
+
+  /**
+   * Порядок аналогичен setAvatar: загрузка -> запись в БД -> удаление старой шапки.
+   */
+  async setBanner(id: number, image: Buffer) {
+    const current = await this.findById(id);
+    const uploaded = await this.cloudinary.uploadBanner(id, image);
+
+    let updated: Awaited<ReturnType<UsersService['findById']>> | null;
+    try {
+      updated = await this.users.where({ id }).update({
+        bannerUrl: uploaded.url,
+        bannerPublicId: uploaded.publicId,
+      });
+    } catch (error) {
+      await this.cloudinary.deleteImage(uploaded.publicId);
+      throw error;
+    }
+
+    if (!updated) {
+      await this.cloudinary.deleteImage(uploaded.publicId);
+      throw new NotFoundException('Пользователь не найден.');
+    }
+
+    if (current.bannerPublicId && current.bannerPublicId !== uploaded.publicId) {
+      await this.cloudinary.deleteImage(current.bannerPublicId);
+    }
+
+    return toProfile(updated);
+  }
+
+  async removeBanner(id: number) {
+    const current = await this.findById(id);
+    if (!current.bannerPublicId && !current.bannerUrl) return toProfile(current);
+
+    const updated = await this.users.where({ id }).update({
+      bannerUrl: null,
+      bannerPublicId: null,
+    });
+    if (!updated) throw new NotFoundException('Пользователь не найден.');
+
+    if (current.bannerPublicId) {
+      await this.cloudinary.deleteImage(current.bannerPublicId);
     }
 
     return toProfile(updated);

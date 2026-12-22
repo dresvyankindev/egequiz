@@ -9,9 +9,12 @@ import { extname } from 'node:path';
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 
 const AVATAR_FOLDER = 'quiz/avatars';
+const BANNER_FOLDER = 'quiz/banners';
 const EXERCISE_IMAGE_FOLDER = 'quiz/exercises/images';
 const EXERCISE_ATTACHMENT_FOLDER = 'quiz/exercises/attachments';
 const AVATAR_SIZE = 400;
+const BANNER_WIDTH = 1600;
+const BANNER_HEIGHT = 400;
 const EXERCISE_IMAGE_MAX_WIDTH = 1600;
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
@@ -125,6 +128,50 @@ export class CloudinaryService {
     } catch (error) {
       this.logger.error(
         `Avatar upload failed: ${formatCloudinaryError(error)}`,
+      );
+      throw new ServiceUnavailableException(
+        'Не удалось загрузить изображение. Попробуйте позже.',
+      );
+    }
+
+    return {
+      publicId: result.public_id,
+      url: this.deliveryUrl(result.public_id, result.version),
+    };
+  }
+
+  async uploadBanner(userId: number, buffer: Buffer): Promise<StoredImage> {
+    let result: UploadApiResponse;
+    try {
+      result = await new Promise<UploadApiResponse>((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: BANNER_FOLDER,
+            public_id: `user_${userId}_${randomUUID()}`,
+            resource_type: 'image',
+            allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+            overwrite: false,
+            timeout: 60_000,
+            transformation: [
+              {
+                width: BANNER_WIDTH,
+                height: BANNER_HEIGHT,
+                crop: 'fill',
+                gravity: 'auto',
+              },
+            ],
+          },
+          (error, response) => {
+            if (error || !response)
+              return reject(error ?? new Error('Empty Cloudinary response'));
+            resolve(response);
+          },
+        );
+        stream.end(buffer);
+      });
+    } catch (error) {
+      this.logger.error(
+        `Banner upload failed: ${formatCloudinaryError(error)}`,
       );
       throw new ServiceUnavailableException(
         'Не удалось загрузить изображение. Попробуйте позже.',

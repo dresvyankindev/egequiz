@@ -16,6 +16,12 @@ model User {
   avatarUrl       String?
   avatarPublicId  String?
 
+  bannerUrl       String?
+  bannerPublicId  String?
+
+  about           String?
+  isPrivate       Boolean      @default(false)
+
   role            Role         @default(DEFAULT)
 
   stats           UserStats?

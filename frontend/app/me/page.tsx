@@ -5,7 +5,7 @@ import ProfileClient from './profile-client'
 import { createStatsScaffold, getUserProfile } from './userdata'
 
 export const metadata: Metadata = {
-  title: 'ЕГЭ Викторина — Профиль',
+  title: 'ЕГЭ Викторина - Профиль',
 }
 
 export default function ProfilePage() {

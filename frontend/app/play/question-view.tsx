@@ -2,13 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
 import { Button, Input, Tooltip } from '@heroui/react';
 import { FaCheck, FaClock, FaFlag, FaPaperclip, FaPaperPlane, FaUsers } from 'react-icons/fa6';
+import { MarkdownContent } from '../components/markdown';
 import type {
   MyAnswerState,
   QuestionPhasePayload,
@@ -224,21 +220,9 @@ const QuestionView: React.FC<QuestionViewProps> = ({
           </div>
 
           <div className="bg-bg-ascend border border-border rounded-3xl p-5 sm:p-7 flex flex-col gap-5 shadow-xs">
-            <div className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-relaxed exercise-markdown">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm, remarkMath]}
-                rehypePlugins={[rehypeKatex]}
-                components={{
-                  table: ({ children, ...props }) => (
-                    <div className="my-4 w-full overflow-x-auto rounded-xl border border-border">
-                      <table {...props}>{children}</table>
-                    </div>
-                  ),
-                }}
-              >
-                {question.content}
-              </ReactMarkdown>
-            </div>
+            <MarkdownContent className="prose-sm sm:prose-base leading-relaxed">
+              {question.content}
+            </MarkdownContent>
 
             {question.imageUrl && (
               <div className="flex justify-center">

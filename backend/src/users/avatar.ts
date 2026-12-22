@@ -5,6 +5,8 @@ import {
 
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 export const AVATAR_FIELD = 'avatar';
+export const BANNER_MAX_BYTES = 8 * 1024 * 1024;
+export const BANNER_FIELD = 'banner';
 
 export interface UploadedImage {
   buffer: Buffer;
@@ -34,14 +36,19 @@ const signatures: Array<{ mime: string; test: (b: Buffer) => boolean }> = [
 
 export const AVATAR_MIME_TYPES = signatures.map((s) => s.mime);
 
-export function assertAvatarImage(file: UploadedImage | undefined): Buffer {
+function assertUploadedImage(
+  file: UploadedImage | undefined,
+  field: string,
+  maxBytes: number,
+  maxLabel: string,
+): Buffer {
   if (!file?.buffer?.length) {
     throw new BadRequestException(
-      `Прикрепите изображение в поле "${AVATAR_FIELD}".`,
+      `Прикрепите изображение в поле "${field}".`,
     );
   }
-  if (file.size > AVATAR_MAX_BYTES) {
-    throw new BadRequestException('Изображение должно быть не больше 5 МБ.');
+  if (file.size > maxBytes) {
+    throw new BadRequestException(`Изображение должно быть не больше ${maxLabel}.`);
   }
   if (!signatures.some((s) => s.test(file.buffer))) {
     throw new UnsupportedMediaTypeException(
@@ -49,4 +56,12 @@ export function assertAvatarImage(file: UploadedImage | undefined): Buffer {
     );
   }
   return file.buffer;
+}
+
+export function assertAvatarImage(file: UploadedImage | undefined): Buffer {
+  return assertUploadedImage(file, AVATAR_FIELD, AVATAR_MAX_BYTES, '5 МБ');
+}
+
+export function assertBannerImage(file: UploadedImage | undefined): Buffer {
+  return assertUploadedImage(file, BANNER_FIELD, BANNER_MAX_BYTES, '8 МБ');
 }

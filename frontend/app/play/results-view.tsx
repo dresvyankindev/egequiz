@@ -2,12 +2,8 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion } from 'framer-motion';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
 import { Button, Tooltip } from '@heroui/react';
+import { MarkdownContent } from '../components/markdown';
 import {
   FaBolt,
   FaBullseye,
@@ -459,21 +455,9 @@ export const RoundReviewView: React.FC<RoundReviewViewProps> = ({
                 </Tooltip>
               )}
             </div>
-            <div className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-relaxed exercise-markdown">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm, remarkMath]}
-                rehypePlugins={[rehypeKatex]}
-                components={{
-                  table: ({ children, ...props }) => (
-                    <div className="my-4 w-full overflow-x-auto rounded-xl border border-border">
-                      <table {...props}>{children}</table>
-                    </div>
-                  ),
-                }}
-              >
-                {review.explanation}
-              </ReactMarkdown>
-            </div>
+            <MarkdownContent className="prose-sm sm:prose-base leading-relaxed">
+              {review.explanation}
+            </MarkdownContent>
           </div>
         )}
       </div>

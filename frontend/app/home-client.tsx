@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Button, Checkbox, Dropdown, InputOTP, Label, Link, Modal, Slider, Tooltip } from "@heroui/react";
 import { useTheme } from "next-themes";
 import { IoMdAdd } from "react-icons/io";
-import { FaArrowRight, FaCrown, FaInfo, FaPlay, FaTelegramPlane, FaYandex } from "react-icons/fa";
+import { FaArrowRight, FaCrown, FaInfo, FaInfoCircle, FaPlay, FaTelegramPlane, FaYandex } from "react-icons/fa";
 import { BiLogIn } from "react-icons/bi";
 import { BsGoogle } from "react-icons/bs";
 import Logo from "./components/logo";
@@ -14,6 +14,7 @@ import { useTransitionRouter } from "next-transition-router";
 import { IoEnter } from "react-icons/io5";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_PATTERN } from "./lib/constants";
 import { createGame, joinGame, leaveGameRequest } from "./lib/games";
+import { RiGithubFill } from "react-icons/ri";
 
 const SYMBOL_COUNT = 80;
 const MATH_SYMBOLS = ["1", "2", "x", "y", "z", "π", "√", "∑", "∞", "±", "×", "÷", "≥", "≠", "=", "∈"];
@@ -579,20 +580,27 @@ export default function Home({ children }: { children: ReactNode }) {
       </div>
       <footer className="relative z-10 px-4 container text-xs sm:text-sm mx-auto text-fg-muted py-4 flex justify-between items-center gap-2 max-lg:flex-col max-lg:text-center">
         <span className="flex gap-1 relative">
-          Проект создан
-          <Link className={'text-fg font-medium'} onPress={() => {
-            router.push('/u/admin')
-          }}>
-            Дресвянкиным Денисом
+          <Link href="https://dresvyankin.ru" className={'gap-1'}>
+            <Logo size={16} />
+            dresvyankin.ru
           </Link>
-          из "10" А.
+          <span aria-hidden="true">•</span>
+          <Link className={'text-fg font-medium'} onPress={() => {
+            router.push('/contact')
+          }}>
+            Связаться
+          </Link>
         </span>
         <span className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-          <Link href="/info">Информация</Link>
+          <Link href="https://github.com/dresvyankindev" className='gap-1'><RiGithubFill />Github</Link>
           <span aria-hidden="true">•</span>
-          <span>
-            На основе банка заданий <Link href="https://fipi.ru">fipi.ru</Link> и <Link href="https://kege.ru">kege.ru</Link>
-          </span>
+          <Link onPress={() => {
+            router.push('/info')
+          }} className={'gap-1'}><FaInfoCircle /> Инфа</Link>
+          <span aria-hidden="true">•</span>
+          <Link href="https://fipi.ru">fipi.ru</Link>
+          <span aria-hidden="true">•</span>
+          <Link href="https://kege.ru">kege.ru</Link>
         </span>
       </footer>
     </main>
