@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -10,10 +8,9 @@ import { SubjectsModule } from './subjects/subjects.module.js';
 import { SocketModule } from './socket/socket.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { ExercisesModule } from './exercises/exercises.module.js';
+import { StatsModule } from './stats/stats.module.js';
 
 @Module({
-  imports: [AuthModule, UsersModule, PrismaModule, CloudinaryModule, GamesModule, SubjectsModule, SocketModule, AdminModule, ExercisesModule],
-  controllers: [AppController],
-  providers: [AppService],
+  imports: [AuthModule, UsersModule, PrismaModule, CloudinaryModule, GamesModule, SubjectsModule, SocketModule, AdminModule, ExercisesModule, StatsModule],
 })
 export class AppModule {}

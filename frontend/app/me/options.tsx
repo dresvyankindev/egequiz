@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Modal } from '@heroui/react'
+import { Button, Modal, Switch } from '@heroui/react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   useRef,
@@ -21,7 +21,7 @@ import {
   validateLastName,
   validatePassword,
 } from '../auth/validation'
-import type { UserProfile } from './userdata'
+import type { UserProfile } from '../lib/users'
 
 type TabKey = 'profile' | 'security'
 type GradeChoice = 9 | 10 | 11 | null
@@ -48,6 +48,7 @@ const GRADE_OPTIONS: Array<{ value: GradeChoice; label: string }> = [
 
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const ABOUT_MAX_LENGTH = 200
 
 function getApiUrl() {
   return (
@@ -84,6 +85,8 @@ const OptionsModal: FC<OptionsModalProps> = ({
       ? profile.grade
       : null,
   )
+  const [about, setAbout] = useState(profile.about ?? '')
+  const [isPrivate, setIsPrivate] = useState(profile.isPrivate)
   const [profileTouched, setProfileTouched] = useState(false)
   const [profilePending, setProfilePending] = useState(false)
 
@@ -104,6 +107,8 @@ const OptionsModal: FC<OptionsModalProps> = ({
         ? profile.grade
         : null,
     )
+    setAbout(profile.about ?? '')
+    setIsPrivate(profile.isPrivate)
     setCurrentPassword('')
     setNewPassword('')
     setProfileTouched(false)
@@ -118,10 +123,17 @@ const OptionsModal: FC<OptionsModalProps> = ({
     ? validateLastName(lastName)
     : undefined
 
+  const aboutError =
+    about.trim().length > ABOUT_MAX_LENGTH
+      ? `Максимум ${ABOUT_MAX_LENGTH} символов.`
+      : undefined
+
   const profileDirty =
     firstName.trim() !== (profile.firstName ?? '').trim() ||
     lastName.trim() !== (profile.lastName ?? '').trim() ||
-    grade !== (profile.grade ?? null)
+    grade !== (profile.grade ?? null) ||
+    about.trim() !== (profile.about ?? '').trim() ||
+    isPrivate !== profile.isPrivate
 
   const currentPasswordError = validatePassword(currentPassword)
   const newPasswordError =
@@ -209,12 +221,24 @@ const OptionsModal: FC<OptionsModalProps> = ({
     setProfileTouched(true)
     setFeedback(null)
 
-    if (firstNameError || lastNameError) return
+    if (firstNameError || lastNameError || aboutError) return
 
     const payload: Record<string, unknown> = {}
-    if (firstName.trim()) payload.firstName = firstName.trim()
-    if (lastName.trim()) payload.lastName = lastName.trim()
-    if (grade !== null) payload.grade = grade
+    if (firstName.trim() && firstName.trim() !== (profile.firstName ?? '').trim()) {
+      payload.firstName = firstName.trim()
+    }
+    if (lastName.trim() && lastName.trim() !== (profile.lastName ?? '').trim()) {
+      payload.lastName = lastName.trim()
+    }
+    if (grade !== null && grade !== (profile.grade ?? null)) {
+      payload.grade = grade
+    }
+    if (about.trim() !== (profile.about ?? '').trim()) {
+      payload.about = about.trim() || null
+    }
+    if (isPrivate !== profile.isPrivate) {
+      payload.isPrivate = isPrivate
+    }
 
     if (Object.keys(payload).length === 0) {
       setFeedback({ tone: 'error', text: 'Заполните хотя бы одно поле.' })
@@ -242,6 +266,8 @@ const OptionsModal: FC<OptionsModalProps> = ({
           ? updated.grade
           : null,
       )
+      setAbout(updated.about ?? '')
+      setIsPrivate(updated.isPrivate)
       setFeedback({ tone: 'success', text: 'Профиль сохранён.' })
     } catch {
       setFeedback({
@@ -483,6 +509,70 @@ const OptionsModal: FC<OptionsModalProps> = ({
                           )
                         })}
                       </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="options-about" className="text-sm text-fg-muted">
+                          О себе
+                        </label>
+                        <span
+                          className={`text-xs tabular-nums ${
+                            about.length > ABOUT_MAX_LENGTH
+                              ? 'text-status-danger'
+                              : 'text-fg-subtle'
+                          }`}
+                        >
+                          {about.length}/{ABOUT_MAX_LENGTH}
+                        </span>
+                      </div>
+                      <textarea
+                        id="options-about"
+                        rows={3}
+                        maxLength={ABOUT_MAX_LENGTH}
+                        value={about}
+                        disabled={profilePending}
+                        onChange={(e) => {
+                          setAbout(e.target.value)
+                          setFeedback(null)
+                        }}
+                        placeholder="Расскажите немного о себе или какие предметы сдаёте"
+                        className={`w-full resize-none rounded-2xl bg-bg-raised/70 border px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors focus:border-accent ${
+                          profileTouched && aboutError
+                            ? 'border-status-danger'
+                            : 'border-border'
+                        }`}
+                      />
+                      {profileTouched && aboutError && (
+                        <span className="text-xs text-status-danger">{aboutError}</span>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl bg-bg-raised/60 border border-border px-3.5 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex items-start gap-2.5">
+                        <FaLock className="size-3.5 text-fg-muted mt-1 shrink-0" />
+                        <div className="min-w-0">
+                          <span className="block text-sm font-medium text-fg">
+                            Приватный профиль
+                          </span>
+                          <span className="block text-xs text-fg-muted">
+                            Скрывает статистику профиля от других игроков
+                          </span>
+                        </div>
+                      </div>
+                      <Switch
+                        isSelected={isPrivate}
+                        isDisabled={profilePending}
+                        aria-label="Приватный профиль"
+                        onChange={(selected) => {
+                          setIsPrivate(selected)
+                          setFeedback(null)
+                        }}
+                      >
+                        <Switch.Control>
+                          <Switch.Thumb />
+                        </Switch.Control>
+                      </Switch>
                     </div>
 
                     <Button

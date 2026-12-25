@@ -86,6 +86,8 @@ model Exercise {
   content     String       
   imageUrl      String?    
   imagePublicId String?
+  imageUrls      String[]   @default([])
+  imagePublicIds String[]   @default([])
 
   acceptedAnswers String[]
 
@@ -376,6 +378,7 @@ enum AuthProvider {
 
 enum Role {
   ADMIN
+  MODERATOR
   DEFAULT
 }
 

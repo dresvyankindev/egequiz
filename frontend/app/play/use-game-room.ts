@@ -29,8 +29,13 @@ import {
 
 export function useGameRoom() {
   const router = useTransitionRouter();
+  const routerRef = useRef(router);
   const socketRef = useRef<Socket | null>(null);
   const leavingRef = useRef(false);
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   const [me, setMe] = useState<AuthMeUser | null>(null);
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -79,7 +84,7 @@ export function useGameRoom() {
 
       if (!meRes.ok) {
         if (meRes.status === 401) {
-          router.replace('/auth/login');
+          routerRef.current.replace('/auth/login');
           return;
         }
         setError(meRes.message);
@@ -89,7 +94,7 @@ export function useGameRoom() {
 
       if (!activeRes.ok) {
         if (activeRes.status === 401) {
-          router.replace('/auth/login');
+          routerRef.current.replace('/auth/login');
           return;
         }
         setError(activeRes.message);
@@ -99,7 +104,7 @@ export function useGameRoom() {
 
       const activeGame = activeRes.data;
       if (!activeGame?.code) {
-        router.replace('/');
+        routerRef.current.replace('/');
         return;
       }
 
@@ -215,6 +220,12 @@ export function useGameRoom() {
               categoryName: sync.question.categoryName,
               content: sync.question.content,
               imageUrl: sync.question.imageUrl,
+              imageUrls:
+                sync.question.imageUrls?.length
+                  ? sync.question.imageUrls
+                  : sync.question.imageUrl
+                    ? [sync.question.imageUrl]
+                    : [],
               attachments: sync.question.attachments,
             },
           });
@@ -250,12 +261,12 @@ export function useGameRoom() {
 
       socket.on('game:cancelled', () => {
         if (cancelled) return;
-        router.replace('/');
+        routerRef.current.replace('/');
       });
 
       socket.on('game:kicked', () => {
         if (cancelled) return;
-        router.replace('/');
+        routerRef.current.replace('/');
       });
 
       socket.on('game:error', (payload: GameErrorPayload) => {
@@ -275,20 +286,8 @@ export function useGameRoom() {
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
-      setIsLoading(true);
-      setRoom(null);
-      setPhase('WAITING');
-      setCountdown(null);
-      setQuestion(null);
-      setAnsweredUserIds([]);
-      setMyAnswer(null);
-      setReview(null);
-      setFinished(null);
-      setChatMessages([]);
-      setIsStarting(false);
-      setError(null);
     };
-  }, [router]);
+  }, []);
 
   const leave = useCallback(async () => {
     if (leavingRef.current) return;

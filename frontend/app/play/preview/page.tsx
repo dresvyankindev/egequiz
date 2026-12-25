@@ -214,6 +214,7 @@ export default function PlayPreviewPage() {
           'Если уравнение имеет более одного корня, в ответе укажите **меньший** из них.',
         ].join('\n'),
         imageUrl: null,
+        imageUrls: [],
         attachments: [],
       },
     };

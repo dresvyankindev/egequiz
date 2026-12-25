@@ -9,12 +9,16 @@ import { FaArrowRight, FaCrown, FaInfo, FaInfoCircle, FaPlay, FaTelegramPlane, F
 import { BiLogIn } from "react-icons/bi";
 import { BsGoogle } from "react-icons/bs";
 import Logo from "./components/logo";
-import { FaArrowRightToBracket, FaBuildingUser, FaCode, FaMoon, FaPencil, FaRightFromBracket, FaSun, FaUser } from "react-icons/fa6";
+import { AnimatedPoints } from "./components/animated-points";
+import { FaArrowRightToBracket, FaBuildingUser, FaCode, FaMoon, FaPencil, FaRightFromBracket, FaSun, FaTrophy, FaUser } from "react-icons/fa6";
 import { useTransitionRouter } from "next-transition-router";
 import { IoEnter } from "react-icons/io5";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_PATTERN } from "./lib/constants";
 import { createGame, joinGame, leaveGameRequest } from "./lib/games";
-import { RiGithubFill } from "react-icons/ri";
+import { RiGameFill, RiGithubFill } from "react-icons/ri";
+import { pluralize } from "./lib/utils/pluralize";
+import { MdPerson, MdSchool } from "react-icons/md";
+import { OverviewStats } from "./lib/stats";
 
 const SYMBOL_COUNT = 80;
 const MATH_SYMBOLS = ["1", "2", "x", "y", "z", "π", "√", "∑", "∞", "±", "×", "÷", "≥", "≠", "=", "∈"];
@@ -49,7 +53,7 @@ export function AuthButtons() {
   return (
     <>
       <motion.span
-        className="mt-12 text-fg-muted"
+        className="mt-8 text-fg-muted"
         initial={{
           y: 20,
           filter: 'blur(8px)',
@@ -64,7 +68,7 @@ export function AuthButtons() {
           type: 'spring',
           stiffness: 300,
           damping: 80,
-          delay: 0.1
+          delay: 0.6
         }}
       >
         Зарегистрируйтесь или войдите
@@ -86,7 +90,7 @@ export function AuthButtons() {
           type: 'spring',
           stiffness: 300,
           damping: 80,
-          delay: 0.2
+          delay: 0.6
         }}
       >
         <Button onPress={() => router.push('/auth/login')} className={'w-full mt-4 gap-3 py-3 h-max px-4 rounded-xl text-base sm:text-lg bg-accent text-accent-foreground hover:bg-accent-hover ease-in-cubic duration-150 transition-all'}>
@@ -127,6 +131,7 @@ export function GameForm() {
   const [joining, setJoining] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [joinError, setJoinError] = useState<string | null>(null)
   const [activeCode, setActiveCode] = useState<string | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingGameAction | null>(null)
 
@@ -171,6 +176,7 @@ export function GameForm() {
   async function handleJoinGame(targetCode = code) {
     if (joining || targetCode.length < 6) return
     setJoining(true)
+    setJoinError(null)
     closeErrorModal()
 
     const result = await joinGame(targetCode)
@@ -186,11 +192,14 @@ export function GameForm() {
       return
     }
 
-    setErrorMessage(result.message)
-    setActiveCode(result.activeCode ?? null)
     if (result.activeCode) {
+      setErrorMessage(result.message)
+      setActiveCode(result.activeCode)
       setPendingAction({ type: 'join', code: targetCode })
+      return
     }
+
+    setJoinError(result.message)
   }
 
   async function handleLeaveActiveGame() {
@@ -277,7 +286,7 @@ export function GameForm() {
                 ) : (
                   <Button
                     onPress={closeErrorModal}
-                    className="w-full h-max md:col-span-2 py-2.5 bg-bg-raised text-fg hover:bg-bg-subtle"
+                    className="w-full rounded-none h-max md:col-span-2 py-2.5 bg-bg-raised text-fg hover:bg-bg-subtle"
                   >
                     Понятно
                   </Button>
@@ -288,7 +297,7 @@ export function GameForm() {
         </Modal.Backdrop>
       </Modal>
       <motion.span
-        className="mt-12 text-fg-muted"
+        className="mt-8 text-fg-muted"
         initial={{
           y: 20,
           filter: 'blur(8px)',
@@ -303,7 +312,7 @@ export function GameForm() {
           type: 'spring',
           stiffness: 300,
           damping: 80,
-          delay: 0.1
+          delay: 0.6
         }}
       >
         Создайте комнату или войдите в игру по коду
@@ -325,7 +334,7 @@ export function GameForm() {
             type: 'spring',
             stiffness: 300,
             damping: 80,
-            delay: 0.2
+            delay: 0.6
           }}
         >
           <span aria-hidden="true" className="dots pointer-events-none z-0 inset-0 absolute text-fg/10 mask-radial-at-center mask-radial-from-0% mask-radial-to-100%" />
@@ -353,7 +362,7 @@ export function GameForm() {
                     return (
                       <Button
                         data-selected={n == questions}
-                        className={'w-full rounded-xl min-w-0 px-0 transition-all duration-200 ease-out data-[selected=true]:scale-115 data-[selected=true]:bg-linear-30 from-quiz-title-start to-quiz-title-end data-[selected=true]:text-neutral-100'}
+                        className={'w-full rounded-xl backdrop-blur-xl min-w-0 px-0 transition-all duration-200 ease-out data-[selected=true]:scale-115 data-[selected=true]:bg-linear-30 from-quiz-title-start to-quiz-title-end data-[selected=true]:text-neutral-100'}
                         variant="outline"
                         onPress={() => setQuestions(n)}
                         key={n}
@@ -391,7 +400,7 @@ export function GameForm() {
             type: 'spring',
             stiffness: 300,
             damping: 80,
-            delay: 0.3
+            delay: 0.7
           }}
         >
           <span aria-hidden="true" className="dots pointer-events-none z-0 inset-0 absolute text-fg/10 mask-radial-at-center mask-radial-from-0% mask-radial-to-100%" />
@@ -411,7 +420,10 @@ export function GameForm() {
                 maxLength={6}
                 className="mt-6 w-full items-center justify-center"
                 value={code}
-                onChange={(v) => setCode(v.toUpperCase())}
+                onChange={(v) => {
+                  setCode(v.toUpperCase())
+                  if (joinError) setJoinError(null)
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && code.length === 6 && !joining) {
                     e.preventDefault()
@@ -423,18 +435,29 @@ export function GameForm() {
                 pasteTransformer={(p) =>
                   p.trim().toUpperCase().replace(new RegExp(`[^${ROOM_CODE_ALPHABET}]`, 'g'), '')
                 }
+                onComplete={handleJoinGame}
               >
                 <InputOTP.Group className="gap-1.5 sm:gap-2">
                   {
                     Array.from({ length: 6 }, (_, n) => (
-                      <InputOTP.Slot index={n} key={n} className="h-12 w-10 sm:h-14 sm:w-12 border-2 border-border" />
+                      <InputOTP.Slot
+                        index={n}
+                        key={n}
+                        className={`h-12 w-10 sm:h-14 sm:w-12 border-2 ${joinError ? 'border-status-danger' : 'border-border'}`}
+                      />
                     ))
                   }
                 </InputOTP.Group>
               </InputOTP>
-              <Label className="text-center mt-2 text-muted">
-                Русские заглавные буквы
-              </Label>
+              {joinError ? (
+                <p role="alert" className="text-center mt-2 text-xs sm:text-sm text-status-danger">
+                  {joinError}
+                </p>
+              ) : (
+                <Label className="text-center mt-2 text-muted">
+                  Русские заглавные буквы
+                </Label>
+              )}
             </div>
             <Button
               type="submit"
@@ -451,7 +474,7 @@ export function GameForm() {
   )
 }
 
-export default function Home({ children }: { children: ReactNode }) {
+export default function Home({ children, overview }: { children: ReactNode, overview: OverviewStats }) {
   const [symbols, setSymbols] = useState<ReturnType<typeof createSymbols>>([]);
   const [mounted, setMounted] = useState(false);
   const [labelIndex, setLabelIndex] = useState(0);
@@ -475,6 +498,24 @@ export default function Home({ children }: { children: ReactNode }) {
     }, 2000);
     return () => clearInterval(interval);
   }, []);
+
+  const kpiValues = [
+    {
+      icon: (<MdSchool />),
+      value: overview.exercisesCount,
+      label: `${pluralize(overview.exercisesCount, ['задание', 'задания', 'заданий'])} в банке`,
+    },
+    {
+      icon: (<MdPerson />),
+      value: overview.usersCount,
+      label: pluralize(overview.usersCount, ['пользователь', 'пользователя', 'пользователей']),
+    },
+    {
+      icon: (<RiGameFill />),
+      value: overview.gamesCount,
+      label: pluralize(overview.gamesCount, ['игра', 'игры', 'игр']),
+    },
+  ]
 
   return (
     <main className="flex-1 relative flex flex-col justify-between overflow-x-clip font-sans">
@@ -575,11 +616,59 @@ export default function Home({ children }: { children: ReactNode }) {
             </AnimatePresence>
           </h2>
         </motion.div>
+        <motion.div
+          className="mt-7 flex flex-col items-center gap-4 w-full max-w-xl"
+          initial={reducedMotion ? false : {
+            y: 20,
+            filter: 'blur(8px)',
+            opacity: 0
+          }}
+          animate={{
+            y: 0,
+            filter: 'blur(0)',
+            opacity: 1
+          }}
+          transition={reducedMotion ? { duration: 0 } : {
+            type: 'spring',
+            stiffness: 300,
+            damping: 80,
+            delay: 0.3
+          }}
+        >
+          {
+            overview && (
+              <div className="w-full grid grid-cols-3 gap-3 sm:flex sm:w-auto sm:items-center sm:justify-center sm:gap-10">
+                {kpiValues.map((v, i) => (
+                  <div
+                    key={v.label}
+                    className="flex flex-col relative items-center text-center gap-0.5 min-w-0"
+                  >
+                    <span className="font-title flex items-center gap-3 text-2xl sm:text-3xl font-semibold text-fg tabular-nums leading-tight">
+                      <span>
+                        {v.icon}
+                      </span>
+                      <AnimatedPoints
+                        value={v.value}
+                        prefix=""
+                        locale="ru-RU"
+                        delay={0.45 + i * 0.1}
+                        duration={1.1}
+                      />
+                    </span>
+                    <span className="text-[11px] sm:text-xs text-fg-muted leading-tight">
+                      {v.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          }
+        </motion.div>
 
         {children}
       </div>
       <footer className="relative z-10 px-4 container text-xs sm:text-sm mx-auto text-fg-muted py-4 flex justify-between items-center gap-2 max-lg:flex-col max-lg:text-center">
-        <span className="flex gap-1 relative">
+        <span className="flex gap-x-2 gap-y-1 relative">
           <Link href="https://dresvyankin.ru" className={'gap-1'}>
             <Logo size={16} />
             dresvyankin.ru

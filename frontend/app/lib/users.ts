@@ -1,5 +1,4 @@
-import { cookies } from 'next/headers'
-import { serverApiUrl } from '../lib/constants'
+export type UserRole = 'ADMIN' | 'MODERATOR' | 'DEFAULT'
 
 export interface UserProfile {
   username: string
@@ -8,7 +7,9 @@ export interface UserProfile {
   grade: number | null
   avatarUrl: string | null
   bannerUrl: string | null
-  role: 'ADMIN' | 'DEFAULT'
+  role: UserRole
+  about: string | null
+  isPrivate: boolean
 }
 
 export interface UserKpiStats {
@@ -69,19 +70,8 @@ export interface ProfileStatsScaffold {
   recentGames: RecentGameItem[]
 }
 
-export async function getUserProfile(): Promise<UserProfile | null> {
-  const session = (await cookies()).get('quiz.sid')
-  if (!session) return null
-
-  const response = await fetch(`${serverApiUrl.replace(/\/$/, '')}/users/me`, {
-    headers: { Cookie: `quiz.sid=${encodeURIComponent(session.value)}` },
-    cache: 'no-store',
-    redirect: 'error',
-  }).catch(() => null)
-
-  if (!response || !response.ok) return null
-
-  const data = (await response.json().catch(() => null)) as Partial<UserProfile> | null
+export function normalizeUserProfile(raw: unknown): UserProfile | null {
+  const data = raw as Partial<UserProfile> | null
   if (!data || typeof data.username !== 'string') return null
 
   return {
@@ -91,7 +81,12 @@ export async function getUserProfile(): Promise<UserProfile | null> {
     grade: typeof data.grade === 'number' ? data.grade : null,
     avatarUrl: typeof data.avatarUrl === 'string' ? data.avatarUrl : null,
     bannerUrl: typeof data.bannerUrl === 'string' ? data.bannerUrl : null,
-    role: data.role === 'ADMIN' ? 'ADMIN' : 'DEFAULT',
+    role:
+      data.role === 'ADMIN' || data.role === 'MODERATOR'
+        ? data.role
+        : 'DEFAULT',
+    about: typeof data.about === 'string' ? data.about : null,
+    isPrivate: data.isPrivate === true,
   }
 }
 

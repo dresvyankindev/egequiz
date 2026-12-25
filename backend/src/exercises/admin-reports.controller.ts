@@ -47,7 +47,7 @@ function parseOptionalStatus(
 }
 
 @Controller('admin/reports')
-@RequireRoles('ADMIN')
+@RequireRoles('ADMIN', 'MODERATOR')
 export class AdminReportsController {
   constructor(private readonly reports: ReportsService) {}
 

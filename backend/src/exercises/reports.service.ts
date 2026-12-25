@@ -113,6 +113,7 @@ export class ReportsService {
             'type',
             'content',
             'imageUrl',
+            'imageUrls',
             'acceptedAnswers',
             'explanation',
             'difficulty',

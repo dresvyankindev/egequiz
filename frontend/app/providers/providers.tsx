@@ -4,9 +4,11 @@ import { TransitionRouter } from "next-transition-router";
 import { animate } from 'framer-motion';
 import { ReactNode, Suspense, useRef } from 'react'
 import Header from '../header'
+import SnowEffect from '../components/snow';
+import { usePathname } from 'next/navigation';
 
 const Providers = ({ children }: { children: ReactNode }) => {
-
+    const pathname = usePathname()
     const animatedRef = useRef<HTMLDivElement>(null)
 
     return (

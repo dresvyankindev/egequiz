@@ -1,8 +1,9 @@
 /*
  * Запуск (из backend/):
- *   npm run solve:ai -- --subject=math-prof --per-number=3
- *   npm run solve:ai -- --subject=russian --per-number=5 --limit=30 --delay=1500
- *   npm run solve:ai -- --subject=math-prof --model=gemini-3.8-flash --no-verify
+ *   npm run solve:ai -- --subject=math-prof --per-number=5 --concurrency=3
+ *   npm run solve:ai -- --core --per-number=5 --concurrency=3
+ *   npm run solve:ai -- --subject=russian --per-number=5 --retry-review
+ *   npm run solve:ai -- --subject=informatics --numbers=26,27 --per-number=5 --no-verify
  *
  * Env (.env): AI_API_KEY, AI_BASE_URL, AI_MODEL, AI_FALLBACK_MODEL (опц.)
  */
@@ -16,7 +17,11 @@ import type {
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { z } from 'zod';
-import { findSubjectInCatalog, type SubjectSeed } from './catalog.js';
+import {
+  CORE_SUBJECT_SLUGS,
+  findSubjectInCatalog,
+  type SubjectSeed,
+} from './catalog.js';
 import { FipiOracle } from './fipi-parse.js';
 import {
   DATA_DIR,
@@ -29,7 +34,9 @@ import {
   buildAcceptedAnswers,
   parseCliArgs,
   readJsonFile,
+  sanitizeMarkdownContent,
   sleep,
+  validateMarkdownQuality,
   writeJsonFile,
 } from './types.js';
 
@@ -59,17 +66,17 @@ const SOLVE_JSON_SCHEMA = {
     contentMarkdown: {
       type: 'string',
       description:
-        'Чистый текст условия задания в Markdown + LaTeX ($...$ для формул в строке, $$...$$ для формул на отдельной строке). Без мусора HTML и без самого ответа.',
+        'Чистый текст условия задания в Markdown + LaTeX ($...$ для формул в строке, $$...$$ для формул на отдельной строке). Включай все нумерованные варианты/таблицы, если они есть. БЕЗ HTML-тегов, БЕЗ ссылок на картинки ![...](...) и БЕЗ самого ответа.',
     },
     answer: {
       type: 'string',
       description:
-        'Точный краткий ответ строго в формате бланка ЕГЭ: десятичная дробь через запятую (0,25), без единиц измерения, слова слитно без пробелов.',
+        'Точный краткий ответ строго в формате бланка ЕГЭ: десятичная дробь через запятую (0,25), без единиц измерения; для выбора нескольких вариантов — цифры слитно в порядке возрастания (134); для соответствий — цифры в порядке букв (2134); слова слитно без пробелов.',
     },
     explanation: {
       type: 'string',
       description:
-        'Краткое понятное объяснение решения в 2-4 шага на русском языке (Markdown + LaTeX).',
+        'Чёткое пошаговое объяснение решения школьными методами (2–5 шагов) на русском языке в Markdown + LaTeX.',
     },
     difficulty: {
       type: 'string',
@@ -79,7 +86,7 @@ const SOLVE_JSON_SCHEMA = {
     canBeSolvedInQuiz: {
       type: 'boolean',
       description:
-        'true, если задание 1-й части имеет однозначный краткий ответ и не требует отсутствующего аудио/видео/текста.',
+        'true, если задание 1-й части имеет однозначный краткий ответ и всё условие (с учётом приложенных картинок и файлов) присутствует.',
     },
   },
   required: [
@@ -93,10 +100,22 @@ const SOLVE_JSON_SCHEMA = {
 } as const;
 
 const SYSTEM_PROMPT = [
-  'Ты — опытный эксперт ЕГЭ и методист.',
+  'Ты — опытный эксперт-методист ЕГЭ и школьный учитель высшей категории.',
   'Отвечай СТРОГО валидным JSON-объектом без пояснений до или после JSON и без markdown-обёртки.',
+  'Никогда не вставляй в contentMarkdown ссылки на изображения вида ![...](...) или теги <img> — иллюстрации отображаются интерфейсом отдельно.',
   'Поля JSON: categoryNumber (integer), contentMarkdown (string), answer (string), explanation (string), difficulty ("EASY" | "AVERAGE" | "HARD" | "EXTREME"), canBeSolvedInQuiz (boolean).',
 ].join(' ');
+
+const SUBJECT_METHODOLOGY_HINTS: Record<string, string> = {
+  'math-prof':
+    'Методика разбора (Математика): используй строго школьные теоремы и формулы (планиметрия, стереометрия, производная, классическое определение вероятности, свойства логарифмов/степеней). Пиши формулы в LaTeX, показывай подстановку чисел и вычисление.',
+  physics:
+    'Методика разбора (Физика): начинай с записи ключевого школьного закона/формулы (в СИ), затем подставляй числовые значения и показывай расчёт. Для заданий на анализ процессов/изменение величин кратко разбери каждый пункт (1–5 или А, Б).',
+  russian:
+    'Методика разбора (Русский язык): опирайся на школьные правила орфографии, пунктуации и грамматики. Для заданий с выбором номеров (например, 1–5) коротко поясни, почему выбранные пункты подходят, а остальные — нет.',
+  informatics:
+    'Методика разбора (Информатика): опиши понятный школьнику способ решения — ручной логический/математический разбор или чёткий алгоритм решения (например, идею программы на Python / обработки таблицы), приводящий к точному ответу.',
+};
 
 function mimeFromExt(filePath: string): string {
   const ext = extname(filePath).toLowerCase();
@@ -129,7 +148,7 @@ function parseAndValidateResult(rawText: string): SolveResult {
 function buildPrompt(
   subject: SubjectSeed,
   raw: RawExercise,
-  retryHint?: { wrongAnswer: string },
+  retryHint?: { wrongAnswer: string; extraNote?: string },
 ): string {
   const categoriesList = subject.categories
     .map((c) => `- №${c.number}: ${c.name}`)
@@ -137,18 +156,26 @@ function buildPrompt(
 
   const lines: string[] = [
     `Предмет ЕГЭ: «${subject.name}».`,
-    'Тебе дано сырое задание из банка ЕГЭ (возможно, с прикреплённым изображением чертежа/графика/таблицы).',
+    'Тебе дано сырое задание из официального банка ЕГЭ (к сообщению могут быть прикреплены изображения схем/графиков/таблиц).',
     '',
     'Твоя задача:',
     '1. Определить точный номер задания КИМ (`categoryNumber`) СТРОГО из списка ниже.',
-    '2. Аккуратно перевести условие в чистый Markdown + LaTeX (формулы оборачивай в `$...$`, степени/дроби/корни пиши через LaTeX).',
-    '3. Если задание требует отсутствующий текст/аудио или является 2-й частью с развёрнутым ответом — поставь `canBeSolvedInQuiz: false`.',
+    '2. Перевести условие в чистый, аккуратный Markdown + LaTeX:',
+    '   - все формулы, дроби, степени, корни, векторы и индексы оформляй через `$...$` или `$$...$$` (не оставляй HTML/MathML-теги);',
+    '   - таблицы оформляй как Markdown-таблицы;',
+    '   - если есть нумерованные утверждения/варианты `1)`, `2)`, `3)`… или текст с пронумерованными предложениями `(1)...(2)...` — обязательно сохрани их полностью;',
+    '   - ЗАПРЕЩЕНО добавлять markdown-картинки `![...](...)` или выдумывать URL изображений — все картинки уже выводятся под карточкой вопроса автоматически.',
+    '3. Поставь `canBeSolvedInQuiz: false` ТОЛЬКО если задание относится ко 2-й части с развёрнутым ответом ИЛИ в условии физически отсутствует текст/картинка, без которых решить невозможно.',
     '4. Найти точный краткий ответ СТРОГО в формате бланка ЕГЭ:',
-    '   - десятичные дроби через запятую (например `0,5`, `-12,25`), без единиц измерения (`м/с`, `°`, `%`, `руб`);',
-    '   - последовательности цифр слитно без пробелов и запятых (например `134` или `2134`);',
-    '   - слова в нужной форме слитно без пробелов, строчными буквами.',
-    '5. Написать понятный краткий разбор решения (2–4 шага) в `explanation`.',
-    '6. Вернуть СТРОГО JSON с полями: `categoryNumber`, `contentMarkdown`, `answer`, `explanation`, `difficulty` (`EASY`|`AVERAGE`|`HARD`|`EXTREME`), `canBeSolvedInQuiz`.',
+    '   - десятичные дроби через запятую (`0,5`, `-12,25`), без единиц измерения (`м/с`, `°`, `%`, `руб`);',
+    '   - для выбора нескольких верных вариантов (checkbox) — цифры слитно БЕЗ пробелов и запятых В ПОРЯДКЕ ВОЗРАСТАНИЯ (например `134`);',
+    '   - для установления соответствия / последовательности — цифры слитно в строгом порядке букв (например `2134`);',
+    '   - для одиночного выбора (radio) — одна цифра верного варианта (`1`–`4`);',
+    '   - для парных числовых ответов (Информатика №26–27) — числа через один пробел;',
+    '   - слова/словосочетания — слитно без пробелов, строчными буквами.',
+    '5. Написать понятный школьный разбор решения (2–5 шагов) в `explanation`.',
+    SUBJECT_METHODOLOGY_HINTS[subject.slug] ??
+      'Методика разбора: используй ясный школьный метод решения по шагам, понятный выпускнику 11 класса.',
     '',
     'Список допустимых номеров КИМ для этого предмета:',
     categoriesList,
@@ -157,7 +184,7 @@ function buildPrompt(
   if (raw.categoryNumber !== null) {
     lines.push(
       '',
-      `Номер КИМ уже известен из источника: №${raw.categoryNumber}. Используй его.`,
+      `Номер КИМ уже известен из источника: №${raw.categoryNumber}. Используй строго его.`,
     );
   }
 
@@ -165,34 +192,71 @@ function buildPrompt(
     lines.push('', `Разделы КЭС из карточки ФИПИ: ${raw.kesTopics.join(' | ')}`);
   }
 
+  if (raw.imageFiles.length > 0) {
+    lines.push(
+      '',
+      `К этому заданию прикреплено изображений: ${raw.imageFiles.length} (они переданы вместе с этим запросом и будут показаны ученику). Не дублируй их ссылками в Markdown.`,
+    );
+  }
+
+  if (raw.attachmentFiles.length > 0) {
+    lines.push(
+      '',
+      `К заданию приложены файлы-вложения (${raw.attachmentFiles.length} шт.) — в викторине ученик сможет скачать их прямо из карточки вопроса.`,
+      'НЕ ставь canBeSolvedInQuiz: false из-за упоминания файла в условии!',
+    );
+  }
+
+  if (raw.fipiMeta) {
+    const kindDesc: Record<string, string> = {
+      checkbox:
+        'Выбор нескольких верных вариантов (checkbox) — ответ запиши цифрами слитно В ПОРЯДКЕ ВОЗРАСТАНИЯ (например 134).',
+      radio:
+        'Выбор одного верного варианта (radio) — ответ запиши одной цифрой номера варианта (например 2).',
+      select: `Установление соответствия (${raw.fipiMeta.selectLabels?.join(', ') || 'А, Б, ...'}) — ответ запиши цифрами слитно в строгом порядке букв (например 2134).`,
+      text: 'Краткий ввод ответа (число, слово или последовательность цифр по условию).',
+    };
+    lines.push('', `Тип поля ответа на ФИПИ: ${kindDesc[raw.fipiMeta.inputKind]}`);
+
+    if (raw.fipiMeta.rawOptions && raw.fipiMeta.rawOptions.length > 0) {
+      lines.push(
+        'Нумерованные варианты ответа из карточки ФИПИ (обязательно включи их в contentMarkdown):',
+        ...raw.fipiMeta.rawOptions,
+      );
+    }
+  }
+
   if (raw.knownAnswers && raw.knownAnswers.length > 0) {
     lines.push(
       '',
       `ПРАВИЛЬНЫЙ ОТВЕТ УЖЕ ИЗВЕСТЕН ИЗ ИСТОЧНИКА: "${raw.knownAnswers[0]}".`,
-      'НЕ меняй ответ — верни именно его в поле `answer` и напиши под него чёткое объяснение.',
+      'НЕ меняй ответ — верни именно его в поле `answer`, поставь `canBeSolvedInQuiz: true` (если условие и иллюстрации на месте) и напиши под него чёткое школьное объяснение.',
     );
   }
 
   if (retryHint) {
     lines.push(
       '',
-      `ВАЖНО! Прошлая попытка дала ответ "${retryHint.wrongAnswer}", и сервер ФИПИ ответил «НЕВЕРНО».`,
-      'Внимательно перепроверь вычисления, знаки, условие вопроса (что именно просят найти!) и формат записи для бланка ЕГЭ.',
+      `ВАЖНО! Прошлая попытка дала ответ "${retryHint.wrongAnswer}", и официальная проверка ФИПИ отклонила его как НЕВЕРНЫЙ.`,
+      `Ответ "${retryHint.wrongAnswer}" ГАРАНТИРОВАННО НЕПРАВИЛЬНЫЙ — НЕ повторяй его!`,
+      'Перерешай задачу с нуля: проверь все вычисления, знаки, каждый вариант утверждения, что именно спрашивают в вопросе и формат записи для бланка ЕГЭ.',
     );
+    if (retryHint.extraNote) {
+      lines.push(retryHint.extraNote);
+    }
   }
 
-  const sanitizedRawHtml = raw.rawHtml.replace(
-    /data:image\/[^"'\s>]+/gi,
-    '[inline-image]',
-  );
+  const sanitizedRawHtml = raw.rawHtml
+    .replace(/<img\b[^>]*>/gi, '')
+    .replace(/data:image\/[^"'\s>]+/gi, '');
 
   lines.push(
     '',
     '--- СЫРОЙ ТЕКСТ ЗАДАНИЯ ---',
     raw.plainText,
     '',
-    '--- СЫРОЙ HTML (для точных степеней, индексов и таблиц) ---',
-    sanitizedRawHtml.slice(0, 6000),
+    '--- СЫРОЙ HTML (для точных степеней, индексов, MathML и таблиц) ---',
+    sanitizedRawHtml.slice(0, 8000),
   );
 
   return lines.join('\n');
@@ -218,6 +282,7 @@ async function callOpenAiCompatibleWithRetry(
   solverState: SolverState,
   options: {
     attachImages: boolean;
+    temperature: number;
     reasoningEffort?: ReasoningEffort;
   },
 ): Promise<{ data: SolveResult; inputTokens: number; outputTokens: number }> {
@@ -226,7 +291,7 @@ async function callOpenAiCompatibleWithRetry(
   ];
 
   if (options.attachImages) {
-    for (const rel of imageRelPaths.slice(0, 2)) {
+    for (const rel of imageRelPaths.slice(0, 6)) {
       const absPath = resolve(DATA_DIR, rel);
       if (!existsSync(absPath)) continue;
       const ext = extname(absPath).toLowerCase();
@@ -247,13 +312,12 @@ async function callOpenAiCompatibleWithRetry(
     try {
       const requestBody: ChatCompletionCreateParamsNonStreaming = {
         model,
-        temperature: 0.1,
+        temperature: options.temperature,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           {
             role: 'user',
-            content:
-              userContent.length === 1 ? prompt : userContent,
+            content: userContent.length === 1 ? prompt : userContent,
           },
         ],
       };
@@ -350,7 +414,7 @@ async function callOpenAiCompatibleWithRetry(
         lower.includes('econnreset');
 
       if (isTransient && attempt < maxAttempts) {
-        const waitSec = attempt * 10;
+        const waitSec = attempt * 8;
         console.warn(
           `  ⏳ Временная ошибка/лимит API (попытка ${attempt}/${maxAttempts}, status=${status ?? '?'}). Ждём ${waitSec}с...`,
         );
@@ -368,7 +432,10 @@ async function callOpenAiCompatibleWithRetry(
 function orderRoundRobinByKes(items: RawExercise[]): RawExercise[] {
   const buckets = new Map<string, RawExercise[]>();
   for (const item of items) {
-    const key = item.kesTopics[0] ?? '__unknown__';
+    const key =
+      item.categoryNumber !== null
+        ? `cat:${item.categoryNumber}`
+        : (item.kesTopics[0] ?? '__unknown__');
     const list = buckets.get(key) ?? [];
     list.push(item);
     buckets.set(key, list);
@@ -397,14 +464,458 @@ function parseReasoningEffort(raw: unknown): ReasoningEffort | undefined {
   return undefined;
 }
 
+// Последовательная очередь для обращений к ФИПИ solve.php (чтобы параллельный AI не триггерил капчу)
+class SerialRateLimiter {
+  private chain: Promise<void> = Promise.resolve();
+  private lastRunAt = 0;
+
+  constructor(private readonly minIntervalMs: number) {}
+
+  run<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.chain.then(async () => {
+      const wait = this.lastRunAt + this.minIntervalMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      this.lastRunAt = Date.now();
+      return fn();
+    });
+    this.chain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+}
+
+async function solveSubject(
+  subject: SubjectSeed,
+  client: OpenAI,
+  solverState: SolverState,
+  opts: {
+    model: string;
+    fallbackModel: string;
+    primaryReasoning?: ReasoningEffort;
+    fallbackReasoning?: ReasoningEffort;
+    perNumber: number;
+    maxTotal: number;
+    delayMs: number;
+    concurrency: number;
+    verifyWithFipi: boolean;
+    attachImages: boolean;
+    retryReview: boolean;
+    targetNumbers?: Set<number>;
+  },
+): Promise<{ stopAll: boolean }> {
+  const rawFile = resolve(RAW_DIR, `${subject.slug}.json`);
+  const readyFile = resolve(EXERCISES_DIR, `${subject.slug}.json`);
+  const reviewFile = resolve(REVIEW_DIR, `${subject.slug}.json`);
+
+  const rawList = readJsonFile<RawExercise[]>(rawFile, []);
+  if (rawList.length === 0) {
+    console.warn(
+      `⏭ Файл ${rawFile} пуст или не существует. Сначала запусти parse:fipi / parse:kege.`,
+    );
+    return { stopAll: false };
+  }
+
+  const readyList = readJsonFile<ReadyExercise[]>(readyFile, []);
+  const reviewList = readJsonFile<ReviewExercise[]>(reviewFile, []);
+
+  const readyById = new Map(readyList.map((e) => [e.sourceId, e]));
+  const reviewById = new Map(reviewList.map((e) => [e.sourceId, e]));
+  const validNumbers = new Set(subject.categories.map((c) => c.number));
+
+  const countByNumber = new Map<number, number>();
+  for (const item of readyList) {
+    countByNumber.set(
+      item.categoryNumber,
+      (countByNumber.get(item.categoryNumber) ?? 0) + 1,
+    );
+  }
+
+  const oracle = new FipiOracle();
+  const fipiLimiter = new SerialRateLimiter(850);
+
+  console.log(
+    `\n=== AI Solver | ${subject.name} (${subject.slug}) | модель: ${opts.model}${opts.fallbackModel !== opts.model ? ` → ${opts.fallbackModel}` : ''} | потоков: ${opts.concurrency} | ФИПИ: ${opts.verifyWithFipi ? 'ВКЛ' : 'ВЫКЛ'} ===`,
+  );
+  console.log(
+    `Сырых: ${rawList.length} | готово: ${readyById.size} | в review: ${reviewById.size}${opts.retryReview ? ' (повторная проверка review ВКЛ)' : ''}\n`,
+  );
+
+  const candidates = orderRoundRobinByKes(rawList).filter((raw) => {
+    if (readyById.has(raw.sourceId)) return false;
+    if (!opts.retryReview && reviewById.has(raw.sourceId)) return false;
+    if (raw.plainText.includes('\uFFFD')) {
+      console.warn(
+        `  ⚠ Пропуск ${raw.sourceId}: битая кодировка (\\uFFFD) — перепарси raw/${subject.slug}.json.`,
+      );
+      return false;
+    }
+    if (
+      opts.targetNumbers &&
+      raw.categoryNumber !== null &&
+      !opts.targetNumbers.has(raw.categoryNumber)
+    ) {
+      return false;
+    }
+    if (
+      raw.categoryNumber !== null &&
+      (countByNumber.get(raw.categoryNumber) ?? 0) >= opts.perNumber
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  let cursor = 0;
+  let processedNow = 0;
+  let stopReason: 'quota' | 'captcha' | 'full' | 'limit' | null = null;
+
+  const usage: TokenUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    callsPrimary: 0,
+    callsFallback: 0,
+  };
+
+  const persist = () => {
+    writeJsonFile(readyFile, [...readyById.values()]);
+    writeJsonFile(reviewFile, [...reviewById.values()]);
+  };
+
+  const checkAllFull = (): boolean => {
+    const numbersToCheck = opts.targetNumbers
+      ? subject.categories.filter((c) => opts.targetNumbers!.has(c.number))
+      : subject.categories;
+    return numbersToCheck.every(
+      (c) => (countByNumber.get(c.number) ?? 0) >= opts.perNumber,
+    );
+  };
+
+  const worker = async () => {
+    while (!stopReason) {
+      if (processedNow >= opts.maxTotal) {
+        stopReason = 'limit';
+        return;
+      }
+      if (checkAllFull()) {
+        stopReason = 'full';
+        return;
+      }
+
+      const raw = candidates[cursor++];
+      if (!raw) return;
+
+      if (
+        raw.categoryNumber !== null &&
+        (countByNumber.get(raw.categoryNumber) ?? 0) >= opts.perNumber
+      ) {
+        continue;
+      }
+
+      const taskIndex = ++processedNow;
+      console.log(`[${taskIndex}] Обрабатываем ${raw.sourceId}...`);
+      const triedAnswers: string[] = [];
+
+      try {
+        const attempt1 = await callOpenAiCompatibleWithRetry(
+          client,
+          opts.model,
+          buildPrompt(subject, raw),
+          raw.imageFiles,
+          solverState,
+          {
+            attachImages: opts.attachImages,
+            temperature: 0.1,
+            reasoningEffort: opts.primaryReasoning,
+          },
+        );
+        let solved = attempt1.data;
+        usage.inputTokens += attempt1.inputTokens;
+        usage.outputTokens += attempt1.outputTokens;
+        usage.callsPrimary++;
+
+        const hasKnownAnswer = Boolean(
+          raw.knownAnswers && raw.knownAnswers.length > 0,
+        );
+
+        // Для КЕГЭ с известным ответом и наличием текста/картинок не даём отбрасывать из-за файлов
+        if (
+          !solved.canBeSolvedInQuiz &&
+          !(raw.source === 'kege' && hasKnownAnswer)
+        ) {
+          console.log(
+            `  ⏭ [${raw.sourceId}] Пропущено (не подходит для краткого ответа).`,
+          );
+          reviewById.set(raw.sourceId, {
+            sourceId: raw.sourceId,
+            subjectSlug: subject.slug,
+            reason:
+              'Модель пометила задание как неподходящее для краткого ответа (2-я часть или отсутствует фрагмент)',
+            plainText: raw.plainText,
+            imageFiles: raw.imageFiles,
+            triedAnswers: [],
+            lastCategoryNumber: solved.categoryNumber,
+            lastExplanation: solved.explanation,
+          });
+          persist();
+          if (opts.delayMs > 0) await sleep(opts.delayMs);
+          continue;
+        }
+
+        const effectiveCategory =
+          raw.categoryNumber !== null
+            ? raw.categoryNumber
+            : solved.categoryNumber;
+
+        if (!validNumbers.has(effectiveCategory)) {
+          console.log(
+            `  ⚠ [${raw.sourceId}] Номер КИМ №${effectiveCategory} отсутствует в catalog.ts → в review.`,
+          );
+          reviewById.set(raw.sourceId, {
+            sourceId: raw.sourceId,
+            subjectSlug: subject.slug,
+            reason: `Неизвестный номер КИМ: ${effectiveCategory}`,
+            plainText: raw.plainText,
+            imageFiles: raw.imageFiles,
+            triedAnswers: [solved.answer],
+            lastCategoryNumber: effectiveCategory,
+            lastExplanation: solved.explanation,
+          });
+          persist();
+          if (opts.delayMs > 0) await sleep(opts.delayMs);
+          continue;
+        }
+
+        if (
+          opts.targetNumbers &&
+          !opts.targetNumbers.has(effectiveCategory)
+        ) {
+          continue;
+        }
+
+        if ((countByNumber.get(effectiveCategory) ?? 0) >= opts.perNumber) {
+          console.log(
+            `  • [${raw.sourceId}] №${effectiveCategory} уже заполнен (${opts.perNumber}/${opts.perNumber}), пропускаем.`,
+          );
+          continue;
+        }
+
+        const isCheckbox = raw.fipiMeta?.inputKind === 'checkbox';
+        triedAnswers.push(solved.answer);
+        let isVerified = hasKnownAnswer;
+        let accepted = hasKnownAnswer
+          ? raw.knownAnswers!
+          : buildAcceptedAnswers(solved.answer, {
+              unorderedDigits: isCheckbox,
+            });
+
+        if (!isVerified && opts.verifyWithFipi && raw.fipiMeta) {
+          let verdict = await fipiLimiter.run(() =>
+            oracle.checkAnswer(raw.fipiMeta!, solved.answer),
+          );
+          console.log(
+            `  → [${raw.sourceId}] ФИПИ проверка "${solved.answer}": ${verdict}`,
+          );
+
+          if (verdict === 'wrong') {
+            console.log(
+              `  ↻ [${raw.sourceId}] Попытка 2 (${opts.fallbackModel})...`,
+            );
+            const attempt2 = await callOpenAiCompatibleWithRetry(
+              client,
+              opts.fallbackModel,
+              buildPrompt(subject, raw, { wrongAnswer: solved.answer }),
+              raw.imageFiles,
+              solverState,
+              {
+                attachImages: opts.attachImages,
+                temperature: 0.35,
+                reasoningEffort: opts.fallbackReasoning,
+              },
+            );
+            const prevAnswer = solved.answer.trim();
+            solved = attempt2.data;
+            usage.inputTokens += attempt2.inputTokens;
+            usage.outputTokens += attempt2.outputTokens;
+            usage.callsFallback++;
+            triedAnswers.push(solved.answer);
+
+            if (solved.answer.trim() === prevAnswer) {
+              console.log(
+                `  → [${raw.sourceId}] Попытка 2 повторила "${solved.answer}", пропускаем повторный запрос ФИПИ.`,
+              );
+              verdict = 'wrong';
+            } else {
+              verdict = await fipiLimiter.run(() =>
+                oracle.checkAnswer(raw.fipiMeta!, solved.answer),
+              );
+              console.log(
+                `  → [${raw.sourceId}] ФИПИ проверка #2 "${solved.answer}": ${verdict}`,
+              );
+            }
+          }
+
+          if (verdict === 'correct') {
+            isVerified = true;
+            accepted = buildAcceptedAnswers(solved.answer, {
+              unorderedDigits: isCheckbox,
+            });
+          } else if (verdict === 'wrong') {
+            reviewById.set(raw.sourceId, {
+              sourceId: raw.sourceId,
+              subjectSlug: subject.slug,
+              reason: 'Обе попытки модели не прошли проверку на сервере ФИПИ',
+              plainText: raw.plainText,
+              imageFiles: raw.imageFiles,
+              triedAnswers,
+              lastCategoryNumber: effectiveCategory,
+              lastExplanation: solved.explanation,
+            });
+            persist();
+            if (opts.delayMs > 0) await sleep(opts.delayMs);
+            continue;
+          } else {
+            reviewById.set(raw.sourceId, {
+              sourceId: raw.sourceId,
+              subjectSlug: subject.slug,
+              reason:
+                'Автопроверка ФИПИ недоступна — проверьте ответ вручную или повторите позже',
+              plainText: raw.plainText,
+              imageFiles: raw.imageFiles,
+              triedAnswers,
+              lastCategoryNumber: effectiveCategory,
+              lastExplanation: solved.explanation,
+            });
+            persist();
+            if (opts.delayMs > 0) await sleep(opts.delayMs);
+            continue;
+          }
+        }
+
+        const cleanContent = sanitizeMarkdownContent(solved.contentMarkdown);
+        const cleanExplanation = sanitizeMarkdownContent(solved.explanation);
+        const mdIssues = validateMarkdownQuality(cleanContent);
+        if (mdIssues.length > 0) {
+          console.warn(
+            `  ⚠ [${raw.sourceId}] Предупреждения по Markdown: ${mdIssues.join('; ')}`,
+          );
+        }
+
+        if (accepted.length === 0) {
+          reviewById.set(raw.sourceId, {
+            sourceId: raw.sourceId,
+            subjectSlug: subject.slug,
+            reason: 'Пустой ответ после нормализации',
+            plainText: raw.plainText,
+            imageFiles: raw.imageFiles,
+            triedAnswers,
+            lastCategoryNumber: effectiveCategory,
+            lastExplanation: cleanExplanation,
+          });
+          persist();
+          continue;
+        }
+
+        const ready: ReadyExercise = {
+          sourceId: raw.sourceId,
+          subjectSlug: subject.slug,
+          categoryNumber: effectiveCategory,
+          type: 'SHORT_ANSWER',
+          content: cleanContent,
+          imageFile: raw.imageFiles[0] ?? null,
+          imageFiles: [...raw.imageFiles],
+          attachmentFiles: raw.attachmentFiles,
+          acceptedAnswers: accepted,
+          options: [],
+          explanation: cleanExplanation || null,
+          difficulty: raw.difficulty ?? solved.difficulty,
+          verified: isVerified,
+        };
+
+        readyById.set(ready.sourceId, ready);
+        reviewById.delete(ready.sourceId);
+        countByNumber.set(
+          ready.categoryNumber,
+          (countByNumber.get(ready.categoryNumber) ?? 0) + 1,
+        );
+        persist();
+
+        console.log(
+          `  ✓ [${raw.sourceId}] №${ready.categoryNumber} | ответ="${ready.acceptedAnswers[0]}"${ready.acceptedAnswers.length > 2 ? ` (+${ready.acceptedAnswers.length - 1} перест.)` : ''} | ${ready.difficulty} (${countByNumber.get(ready.categoryNumber)}/${opts.perNumber})`,
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg === 'QUOTA_OR_BALANCE_EXCEEDED') {
+          console.warn(
+            '\n⏸ Закончился баланс или дневная квота API. Весь прогресс сохранён!',
+          );
+          stopReason = 'quota';
+          return;
+        }
+        if (msg.includes('CAPTCHA')) {
+          console.warn(`\n⏸ ${msg}`);
+          stopReason = 'captcha';
+          return;
+        }
+        console.error(`  ✗ Ошибка на ${raw.sourceId}: ${msg}`);
+      }
+
+      if (opts.delayMs > 0) await sleep(opts.delayMs);
+    }
+  };
+
+  const workerCount = Math.max(1, Math.min(opts.concurrency, candidates.length || 1));
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  if (stopReason === 'full') {
+    console.log(
+      `\n🎉 По всем номерам предмета "${subject.name}" набрано по ${opts.perNumber} заданий!`,
+    );
+  } else if (stopReason === 'limit') {
+    console.log(`\nДостигнут лимит запуска --limit=${opts.maxTotal}.`);
+  }
+
+  console.log('\n=== Итог по номерам КИМ ===');
+  for (const cat of subject.categories) {
+    const cnt = countByNumber.get(cat.number) ?? 0;
+    const mark = cnt >= opts.perNumber ? '✓' : '·';
+    console.log(
+      `  ${mark} №${String(cat.number).padStart(2, ' ')}: ${cnt}/${opts.perNumber} (${cat.name})`,
+    );
+  }
+  console.log(
+    `\nГотово: ${readyById.size} → data/exercises/${subject.slug}.json | В review: ${reviewById.size} → data/review/${subject.slug}.json`,
+  );
+  console.log(
+    `Расход: ${opts.model} ×${usage.callsPrimary}, ${opts.fallbackModel} ×${usage.callsFallback} | ` +
+      `вход: ${usage.inputTokens.toLocaleString('ru-RU')} ток., выход: ${usage.outputTokens.toLocaleString('ru-RU')} ток.`,
+  );
+
+  return { stopAll: stopReason === 'quota' || stopReason === 'captcha' };
+}
+
 async function main() {
   const args = parseCliArgs(process.argv.slice(2));
   const subjectSlug = typeof args.subject === 'string' ? args.subject : null;
+  const runCore = args.core === true;
   const perNumber = Number(args['per-number'] ?? 5);
-  const maxTotal = Number(args.limit ?? 100);
-  const delayMs = Number(args.delay ?? 2000);
+  const maxTotal = Number(args.limit ?? 150);
+  const delayMs = Number(args.delay ?? 400);
+  const concurrency = Math.max(1, Math.min(10, Number(args.concurrency ?? 3)));
   const verifyWithFipi = args['no-verify'] !== true;
   const attachImages = args['no-images'] !== true;
+  const retryReview = args['retry-review'] === true;
+
+  const targetNumbers =
+    typeof args.numbers === 'string'
+      ? new Set(
+          args.numbers
+            .split(',')
+            .map((n) => Number(n.trim()))
+            .filter((n) => Number.isInteger(n) && n > 0),
+        )
+      : undefined;
 
   const apiKey =
     process.env.AI_API_KEY?.trim() ||
@@ -447,9 +958,10 @@ async function main() {
         ? 'text'
         : 'json_schema';
 
-  if (!subjectSlug) {
-    console.log('Укажи предмет через --subject=<slug>! Пример:');
-    console.log('  npm run solve:ai -- --subject=math-prof --per-number=3');
+  if (!subjectSlug && !runCore) {
+    console.log('Укажи предмет через --subject=<slug> или --core! Примеры:');
+    console.log('  npm run solve:ai -- --core --per-number=5 --concurrency=3');
+    console.log('  npm run solve:ai -- --subject=russian --per-number=5 --retry-review');
     process.exit(1);
   }
 
@@ -459,48 +971,25 @@ async function main() {
         'Добавь в backend/.env:\n' +
         '  AI_API_KEY=sk-...\n' +
         '  AI_BASE_URL=https://твой-провайдер/v1\n' +
-        '  AI_MODEL=gemini-3.8-flash',
+        '  AI_MODEL=...',
     );
     process.exit(1);
   }
 
-  const subject = findSubjectInCatalog(subjectSlug);
-  if (!subject) {
+  const targetSlugs = runCore ? [...CORE_SUBJECT_SLUGS] : [subjectSlug!];
+  const subjects = targetSlugs
+    .map((s) => findSubjectInCatalog(s))
+    .filter((s): s is SubjectSeed => Boolean(s));
+
+  if (subjects.length === 0) {
     console.error(`Предмет "${subjectSlug}" не найден в catalog.ts.`);
     process.exit(1);
-  }
-
-  const rawFile = resolve(RAW_DIR, `${subject.slug}.json`);
-  const readyFile = resolve(EXERCISES_DIR, `${subject.slug}.json`);
-  const reviewFile = resolve(REVIEW_DIR, `${subject.slug}.json`);
-
-  const rawList = readJsonFile<RawExercise[]>(rawFile, []);
-  if (rawList.length === 0) {
-    console.error(
-      `Файл ${rawFile} пуст или не существует. Сначала запусти parse:fipi (или parse:kege).`,
-    );
-    process.exit(1);
-  }
-
-  const readyList = readJsonFile<ReadyExercise[]>(readyFile, []);
-  const reviewList = readJsonFile<ReviewExercise[]>(reviewFile, []);
-
-  const readyById = new Map(readyList.map((e) => [e.sourceId, e]));
-  const reviewById = new Map(reviewList.map((e) => [e.sourceId, e]));
-  const validNumbers = new Set(subject.categories.map((c) => c.number));
-
-  const countByNumber = new Map<number, number>();
-  for (const item of readyList) {
-    countByNumber.set(
-      item.categoryNumber,
-      (countByNumber.get(item.categoryNumber) ?? 0) + 1,
-    );
   }
 
   const client = new OpenAI({
     apiKey,
     ...(baseURL ? { baseURL } : {}),
-    timeout: 60_000,
+    timeout: 90_000,
     maxRetries: 0,
   });
 
@@ -509,256 +998,27 @@ async function main() {
     allowReasoningEffort: primaryReasoning !== undefined,
   };
 
-  const oracle = new FipiOracle();
-
   console.log(
     `=== AI Solver (OpenAI-compatible) | URL: ${baseURL ?? 'https://api.openai.com/v1'} ===`,
   );
-  console.log(
-    `Модель: ${model}${fallbackModel !== model ? ` → fallback: ${fallbackModel}` : ''} | Предмет: ${subject.name} | цель: по ${perNumber} на номер | ФИПИ: ${verifyWithFipi ? 'ВКЛ' : 'ВЫКЛ'}`,
-  );
-  console.log(
-    `Сырых заданий: ${rawList.length} | уже готово: ${readyById.size} | на проверке: ${reviewById.size}\n`,
-  );
 
-  let processedNow = 0;
-  const usage: TokenUsage = {
-    inputTokens: 0,
-    outputTokens: 0,
-    callsPrimary: 0,
-    callsFallback: 0,
-  };
-
-  const orderedRawList = orderRoundRobinByKes(rawList);
-
-  for (const raw of orderedRawList) {
-    if (processedNow >= maxTotal) {
-      console.log(
-        `\nДостигнут лимит запуска --limit=${maxTotal}. Останавливаемся.`,
-      );
-      break;
-    }
-
-    if (readyById.has(raw.sourceId) || reviewById.has(raw.sourceId)) {
-      continue;
-    }
-
-    if (raw.plainText.includes('\uFFFD')) {
-      console.warn(
-        `  ⚠ Пропуск ${raw.sourceId}: битая кодировка () — удали старый data/raw/${subject.slug}.json и перепарси.`,
-      );
-      continue;
-    }
-
-    if (
-      raw.categoryNumber !== null &&
-      (countByNumber.get(raw.categoryNumber) ?? 0) >= perNumber
-    ) {
-      continue;
-    }
-
-    const allNumbersFull = subject.categories.every(
-      (c) => (countByNumber.get(c.number) ?? 0) >= perNumber,
-    );
-    if (allNumbersFull) {
-      console.log(
-        `\n🎉 По всем номерам предмета "${subject.name}" уже набрано по ${perNumber} заданий!`,
-      );
-      break;
-    }
-
-    console.log(`[${processedNow + 1}] Обрабатываем ${raw.sourceId}...`);
-    const triedAnswers: string[] = [];
-
-    try {
-      const attempt1 = await callOpenAiCompatibleWithRetry(
-        client,
-        model,
-        buildPrompt(subject, raw),
-        raw.imageFiles,
-        solverState,
-        { attachImages, reasoningEffort: primaryReasoning },
-      );
-      let solved = attempt1.data;
-      usage.inputTokens += attempt1.inputTokens;
-      usage.outputTokens += attempt1.outputTokens;
-      usage.callsPrimary++;
-      processedNow++;
-
-      if (!solved.canBeSolvedInQuiz) {
-        console.log(
-          `  ⏭ Пропущено (не подходит для краткого ответа викторины).`,
-        );
-        reviewById.set(raw.sourceId, {
-          sourceId: raw.sourceId,
-          subjectSlug: subject.slug,
-          reason:
-            'Модель пометила задание как неподходящее для краткого ответа (2-я часть или нет аудио/текста)',
-          plainText: raw.plainText,
-          imageFiles: raw.imageFiles,
-          triedAnswers: [],
-          lastCategoryNumber: solved.categoryNumber,
-          lastExplanation: solved.explanation,
-        });
-        writeJsonFile(reviewFile, [...reviewById.values()]);
-        await sleep(delayMs);
-        continue;
-      }
-
-      if (!validNumbers.has(solved.categoryNumber)) {
-        console.log(
-          `  ⚠ Номер КИМ №${solved.categoryNumber} отсутствует в catalog.ts → в review.`,
-        );
-        reviewById.set(raw.sourceId, {
-          sourceId: raw.sourceId,
-          subjectSlug: subject.slug,
-          reason: `Неизвестный номер КИМ: ${solved.categoryNumber}`,
-          plainText: raw.plainText,
-          imageFiles: raw.imageFiles,
-          triedAnswers: [solved.answer],
-          lastCategoryNumber: solved.categoryNumber,
-          lastExplanation: solved.explanation,
-        });
-        writeJsonFile(reviewFile, [...reviewById.values()]);
-        await sleep(delayMs);
-        continue;
-      }
-
-      if ((countByNumber.get(solved.categoryNumber) ?? 0) >= perNumber) {
-        console.log(
-          `  • Номер №${solved.categoryNumber} уже заполнен (${perNumber}/${perNumber}), пропускаем.`,
-        );
-        await sleep(delayMs);
-        continue;
-      }
-
-      triedAnswers.push(solved.answer);
-      let isVerified = Boolean(raw.knownAnswers && raw.knownAnswers.length > 0);
-      let accepted = raw.knownAnswers ?? buildAcceptedAnswers(solved.answer);
-
-      if (!isVerified && verifyWithFipi && raw.fipiMeta) {
-        await sleep(1000);
-        let verdict = await oracle.checkAnswer(raw.fipiMeta, solved.answer);
-        console.log(`  → ФИПИ проверка "${solved.answer}": ${verdict}`);
-
-        if (verdict === 'wrong') {
-          await sleep(delayMs);
-          console.log(`  ↻ Попытка 2 (${fallbackModel})...`);
-          const attempt2 = await callOpenAiCompatibleWithRetry(
-            client,
-            fallbackModel,
-            buildPrompt(subject, raw, { wrongAnswer: solved.answer }),
-            raw.imageFiles,
-            solverState,
-            { attachImages, reasoningEffort: fallbackReasoning },
-          );
-          solved = attempt2.data;
-          usage.inputTokens += attempt2.inputTokens;
-          usage.outputTokens += attempt2.outputTokens;
-          usage.callsFallback++;
-          processedNow++;
-          triedAnswers.push(solved.answer);
-
-          await sleep(1000);
-          verdict = await oracle.checkAnswer(raw.fipiMeta, solved.answer);
-          console.log(`  → ФИПИ проверка #2 "${solved.answer}": ${verdict}`);
-        }
-
-        if (verdict === 'correct') {
-          isVerified = true;
-          accepted = buildAcceptedAnswers(solved.answer);
-        } else if (verdict === 'wrong') {
-          reviewById.set(raw.sourceId, {
-            sourceId: raw.sourceId,
-            subjectSlug: subject.slug,
-            reason: 'Обе попытки модели не прошли проверку на сервере ФИПИ',
-            plainText: raw.plainText,
-            imageFiles: raw.imageFiles,
-            triedAnswers,
-            lastCategoryNumber: solved.categoryNumber,
-            lastExplanation: solved.explanation,
-          });
-          writeJsonFile(reviewFile, [...reviewById.values()]);
-          await sleep(delayMs);
-          continue;
-        } else {
-          console.warn(
-            '  ⚠ Автопроверка ФИПИ вернула unavailable. Сохраняем в review.',
-          );
-          reviewById.set(raw.sourceId, {
-            sourceId: raw.sourceId,
-            subjectSlug: subject.slug,
-            reason:
-              'Автопроверка ФИПИ недоступна — проверьте ответ и поля checkAnswer() в fipi-parse.ts',
-            plainText: raw.plainText,
-            imageFiles: raw.imageFiles,
-            triedAnswers,
-            lastCategoryNumber: solved.categoryNumber,
-            lastExplanation: solved.explanation,
-          });
-          writeJsonFile(reviewFile, [...reviewById.values()]);
-          await sleep(delayMs);
-          continue;
-        }
-      }
-
-      const ready: ReadyExercise = {
-        sourceId: raw.sourceId,
-        subjectSlug: subject.slug,
-        categoryNumber: solved.categoryNumber,
-        type: 'SHORT_ANSWER',
-        content: solved.contentMarkdown.trim(),
-        imageFile: raw.imageFiles[0] ?? null,
-        attachmentFiles: raw.attachmentFiles,
-        acceptedAnswers: accepted,
-        options: [],
-        explanation: solved.explanation.trim(),
-        difficulty: solved.difficulty,
-        verified: isVerified,
-      };
-
-      readyById.set(ready.sourceId, ready);
-      countByNumber.set(
-        ready.categoryNumber,
-        (countByNumber.get(ready.categoryNumber) ?? 0) + 1,
-      );
-      writeJsonFile(readyFile, [...readyById.values()]);
-
-      console.log(
-        `  ✓ Сохранено: №${ready.categoryNumber} | ответ="${ready.acceptedAnswers[0]}" | ${ready.difficulty} (${countByNumber.get(ready.categoryNumber)}/${perNumber})`,
-      );
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg === 'QUOTA_OR_BALANCE_EXCEEDED') {
-        console.warn(
-          '\n⏸ Закончился баланс или дневная квота API. Весь прогресс сохранён — пополни баланс и перезапусти скрипт!',
-        );
-        break;
-      }
-      if (msg.includes('CAPTCHA')) {
-        console.warn(`\n⏸ ${msg}`);
-        break;
-      }
-      console.error(`  ✗ Ошибка на ${raw.sourceId}: ${msg}`);
-    }
-
-    await sleep(delayMs);
+  for (const subject of subjects) {
+    const { stopAll } = await solveSubject(subject, client, solverState, {
+      model,
+      fallbackModel,
+      primaryReasoning,
+      fallbackReasoning,
+      perNumber,
+      maxTotal,
+      delayMs,
+      concurrency,
+      verifyWithFipi,
+      attachImages,
+      retryReview,
+      targetNumbers,
+    });
+    if (stopAll) break;
   }
-
-  console.log('\n=== Итог по номерам КИМ ===');
-  for (const cat of subject.categories) {
-    const cnt = countByNumber.get(cat.number) ?? 0;
-    console.log(
-      `  №${String(cat.number).padStart(2, ' ')}: ${cnt}/${perNumber} (${cat.name})`,
-    );
-  }
-  console.log(
-    `\nГотово: ${readyById.size} → data/exercises/${subject.slug}.json | На проверку: ${reviewById.size} → data/review/${subject.slug}.json`,
-  );
-  console.log(
-    `Расход за запуск: ${model} ×${usage.callsPrimary}, ${fallbackModel} ×${usage.callsFallback} | ` +
-      `вход: ${usage.inputTokens.toLocaleString('ru-RU')} ток., выход: ${usage.outputTokens.toLocaleString('ru-RU')} ток.`,
-  );
 }
 
 main().catch((err) => {

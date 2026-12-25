@@ -1,28 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useTransitionRouter } from 'next-transition-router';
-import { Button } from '@heroui/react';
+import { Button, Spinner } from '@heroui/react';
 import { joinGame } from '@/app/lib/games';
 
 const JoinClient = () => {
   const { code } = useParams<{ code: string }>();
   const roomCode = decodeURIComponent(code ?? '').trim().toUpperCase();
   const router = useTransitionRouter();
+  const routerRef = useRef(router);
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   const [error, setError] = useState<string | null>(null);
-  const [showSlowLoader, setShowSlowLoader] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const loaderTimer = setTimeout(() => {
-      if (!cancelled) setShowSlowLoader(true);
-    }, 600);
 
     async function join() {
       if (!roomCode) {
-        router.replace('/');
+        routerRef.current.replace('/');
         return;
       }
 
@@ -30,12 +31,12 @@ const JoinClient = () => {
       if (cancelled) return;
 
       if (result.ok) {
-        router.replace('/play');
+        routerRef.current.replace('/play');
         return;
       }
 
       if (result.status === 401) {
-        router.replace('/auth/login');
+        routerRef.current.replace('/auth/login');
         return;
       }
 
@@ -46,14 +47,14 @@ const JoinClient = () => {
 
     return () => {
       cancelled = true;
-      clearTimeout(loaderTimer);
     };
-  }, [roomCode, router]);
+  }, [roomCode]);
 
   if (!error) {
     return (
-      <main className="min-h-screen flex items-center justify-center p-6 text-sm text-fg-muted">
-        {showSlowLoader ? 'Входим в комнату…' : null}
+      <main className="min-h-screen flex flex-col items-center justify-center gap-3 p-6 text-sm text-fg-muted">
+        <Spinner size="lg" />
+        <span>Входим в комнату…</span>
       </main>
     );
   }

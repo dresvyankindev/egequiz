@@ -89,6 +89,10 @@
   }
 }
 
+::selection {
+  @apply bg-quiz-title-start/25
+}
+
 .markdown {
   --tw-prose-body: var(--fg);
   --tw-prose-headings: var(--fg);

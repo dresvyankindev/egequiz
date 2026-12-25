@@ -203,6 +203,10 @@
                 "value": "ADMIN"
               },
               {
+                "name": "MODERATOR",
+                "value": "MODERATOR"
+              },
+              {
                 "name": "DEFAULT",
                 "value": "DEFAULT"
               }
@@ -597,8 +601,28 @@
                   "kind": "scalar"
                 }
               },
+              "imagePublicIds": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "imageUrl": {
                 "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "imageUrls": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -800,8 +824,14 @@
                 "imagePublicId": {
                   "column": "imagePublicId"
                 },
+                "imagePublicIds": {
+                  "column": "imagePublicIds"
+                },
                 "imageUrl": {
                   "column": "imageUrl"
+                },
+                "imageUrls": {
+                  "column": "imageUrls"
                 },
                 "isActive": {
                   "column": "isActive"
@@ -3162,6 +3192,16 @@
                   "prefix": "Exercise_difficulty_check"
                 },
                 {
+                  "expression": "array_position(\"imagePublicIds\", NULL) IS NULL",
+                  "name": "Exercise_imagePublicIds_elem_not_null_5509c71e",
+                  "prefix": "Exercise_imagePublicIds_elem_not_null"
+                },
+                {
+                  "expression": "array_position(\"imageUrls\", NULL) IS NULL",
+                  "name": "Exercise_imageUrls_elem_not_null_1773196b",
+                  "prefix": "Exercise_imageUrls_elem_not_null"
+                },
+                {
                   "expression": "\"type\" IN ('SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'SHORT_ANSWER')",
                   "name": "Exercise_type_check_5434f21d",
                   "prefix": "Exercise_type_check"
@@ -3232,10 +3272,34 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "imagePublicIds": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                },
                 "imageUrl": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
+                },
+                "imageUrls": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
                 },
                 "isActive": {
                   "codecId": "pg/bool@1",
@@ -4505,8 +4569,8 @@
                   "prefix": "User_provider_check"
                 },
                 {
-                  "expression": "\"role\" IN ('ADMIN', 'DEFAULT')",
-                  "name": "User_role_check_c34d927c",
+                  "expression": "\"role\" IN ('ADMIN', 'MODERATOR', 'DEFAULT')",
+                  "name": "User_role_check_b88d4bc7",
                   "prefix": "User_role_check"
                 }
               ],
@@ -5234,6 +5298,7 @@
               "kind": "valueSet",
               "values": [
                 "ADMIN",
+                "MODERATOR",
                 "DEFAULT"
               ]
             }
@@ -5243,7 +5308,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3927f7505fbb7f5ad1e2f0bb1a7d964d10b81ccc9f6052173fb0349b69adf4bb"
+    "storageHash": "bf346ab1f91b8c413f458787d93218904df4fbb5f5bb5e4b6e6d6ce23a3eb526"
   },
   "execution": {
     "executionHash": "9fa00552ede8808606641dff0c6accafcbe104b1793b9e91e1cc381b7f9a0aa7",

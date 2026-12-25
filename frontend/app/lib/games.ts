@@ -1,5 +1,6 @@
 import { apiUrl } from './constants';
 import type { GamePhase } from './socket';
+import type { UserRole } from './users';
 
 const baseUrl = apiUrl.replace(/\/$/, '');
 
@@ -14,7 +15,7 @@ export interface AuthMeUser {
   firstName: string | null;
   lastName: string | null;
   grade: number | null;
-  role: 'ADMIN' | 'DEFAULT';
+  role: UserRole;
   provider: 'CREDENTIALS' | 'TELEGRAM' | 'GOOGLE';
 }
 

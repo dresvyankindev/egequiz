@@ -50,6 +50,8 @@ export class UsersController {
       dto.firstName,
       dto.lastName,
       dto.grade,
+      dto.about,
+      dto.isPrivate,
     );
   }
 
@@ -76,7 +78,7 @@ export class UsersController {
   }
 
   @Put('me/banner')
-  @RequireRoles('ADMIN')
+  @RequireRoles('ADMIN', 'MODERATOR')
   @UseGuards(BrowserOriginGuard)
   @UseInterceptors(
     FileInterceptor(BANNER_FIELD, {
@@ -93,7 +95,7 @@ export class UsersController {
   }
 
   @Delete('me/banner')
-  @RequireRoles('ADMIN')
+  @RequireRoles('ADMIN', 'MODERATOR')
   @UseGuards(BrowserOriginGuard)
   removeBanner(@Req() request: AuthenticatedRequest) {
     return this.users.removeBanner(request.authUser.id);

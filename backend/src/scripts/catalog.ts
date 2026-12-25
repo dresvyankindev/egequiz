@@ -15,6 +15,13 @@ export interface SubjectSeed {
   categories: CategorySeed[];
 }
 
+export const CORE_SUBJECT_SLUGS = [
+  'math-prof',
+  'russian',
+  'informatics',
+  'physics',
+] as const;
+
 export const EGE_CATALOG: SubjectSeed[] = [
   {
     slug: 'math-prof',
@@ -46,6 +53,9 @@ export const EGE_CATALOG: SubjectSeed[] = [
     source: 'fipi',
     fipiProjId: 'AF0ED3F2557F8FFC4C06F80B6803FD26',
     categories: [
+      { number: 1, name: 'Средства связи предложений в тексте', maxPoints: 1, baseTimeSec: 60 },
+      { number: 2, name: 'Лексическое значение слова в тексте', maxPoints: 1, baseTimeSec: 60 },
+      { number: 3, name: 'Стилистический анализ текста', maxPoints: 1, baseTimeSec: 90 },
       { number: 4, name: 'Постановка ударения', maxPoints: 1, baseTimeSec: 30 },
       { number: 5, name: 'Употребление паронимов', maxPoints: 1, baseTimeSec: 45 },
       { number: 6, name: 'Лексические нормы', maxPoints: 1, baseTimeSec: 45 },
@@ -64,6 +74,11 @@ export const EGE_CATALOG: SubjectSeed[] = [
       { number: 19, name: 'Знаки препинания в СПП', maxPoints: 1, baseTimeSec: 45 },
       { number: 20, name: 'Сложные предложения с разными видами связи', maxPoints: 1, baseTimeSec: 60 },
       { number: 21, name: 'Пунктуационный анализ текста', maxPoints: 1, baseTimeSec: 90 },
+      { number: 22, name: 'Изобразительно-выразительные средства языка', maxPoints: 2, baseTimeSec: 90 },
+      { number: 23, name: 'Смысловая и композиционная целостность текста', maxPoints: 1, baseTimeSec: 90 },
+      { number: 24, name: 'Функционально-смысловые типы речи', maxPoints: 1, baseTimeSec: 90 },
+      { number: 25, name: 'Лексический анализ текста', maxPoints: 1, baseTimeSec: 90 },
+      { number: 26, name: 'Средства связи предложений в большом тексте', maxPoints: 1, baseTimeSec: 90 },
     ],
   },
   {
@@ -99,6 +114,8 @@ export const EGE_CATALOG: SubjectSeed[] = [
       { number: 23, name: 'Динамическое программирование (число программ)', maxPoints: 1, baseTimeSec: 90 },
       { number: 24, name: 'Обработка символьных строк (файл)', maxPoints: 1, baseTimeSec: 150 },
       { number: 25, name: 'Обработка целочисленной информации (делители/маски)', maxPoints: 1, baseTimeSec: 120 },
+      { number: 26, name: 'Обработка целочисленной информации с помощью сортировки (файл)', maxPoints: 2, baseTimeSec: 240 },
+      { number: 27, name: 'Анализ данных и кластеризация (файлы A и B)', maxPoints: 2, baseTimeSec: 240 },
     ],
   },
   {
@@ -231,12 +248,18 @@ export const EGE_CATALOG: SubjectSeed[] = [
       { number: 11, name: 'Теория строения органических соединений', maxPoints: 1, baseTimeSec: 45 },
       { number: 12, name: 'Химические свойства углеводородов и кислородсодержащих', maxPoints: 1, baseTimeSec: 60 },
       { number: 13, name: 'Азотсодержащие органические вещества', maxPoints: 1, baseTimeSec: 60 },
+      { number: 14, name: 'Химические свойства углеводородов (соответствие)', maxPoints: 2, baseTimeSec: 75 },
+      { number: 15, name: 'Химические свойства кислородсодержащих веществ', maxPoints: 2, baseTimeSec: 75 },
+      { number: 16, name: 'Взаимосвязь органических веществ (схема)', maxPoints: 1, baseTimeSec: 60 },
       { number: 17, name: 'Классификация химических реакций', maxPoints: 1, baseTimeSec: 45 },
       { number: 18, name: 'Скорость химической реакции', maxPoints: 1, baseTimeSec: 45 },
       { number: 19, name: 'Окислительно-восстановительные реакции', maxPoints: 1, baseTimeSec: 45 },
       { number: 20, name: 'Электролиз расплавов и растворов', maxPoints: 1, baseTimeSec: 60 },
       { number: 21, name: 'Гидролиз солей и среда растворов', maxPoints: 1, baseTimeSec: 60 },
       { number: 22, name: 'Химическое равновесие', maxPoints: 2, baseTimeSec: 60 },
+      { number: 23, name: 'Расчёты концентраций и химического равновесия', maxPoints: 2, baseTimeSec: 90 },
+      { number: 24, name: 'Качественные реакции веществ', maxPoints: 2, baseTimeSec: 75 },
+      { number: 25, name: 'Химическое производство и применение веществ', maxPoints: 1, baseTimeSec: 45 },
       { number: 26, name: 'Расчёт массовой доли вещества в растворе', maxPoints: 1, baseTimeSec: 75 },
       { number: 27, name: 'Расчёты по термохимическим уравнениям', maxPoints: 1, baseTimeSec: 60 },
       { number: 28, name: 'Расчёты массы/объёма с выходом или примесями', maxPoints: 1, baseTimeSec: 90 },

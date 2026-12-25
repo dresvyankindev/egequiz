@@ -29,6 +29,7 @@ export interface RoundExerciseData {
   categoryName: string;
   content: string;
   imageUrl: string | null;
+  imageUrls: string[];
   attachments: { fileName: string; url: string; sizeBytes: number | null }[];
   acceptedAnswers: string[];
   explanation: string | null;
@@ -110,6 +111,7 @@ export interface PublicQuestionPayload {
   categoryName: string;
   content: string;
   imageUrl: string | null;
+  imageUrls: string[];
   attachments: { fileName: string; url: string; sizeBytes: number | null }[];
 }
 
@@ -240,6 +242,7 @@ export class GameEngine implements OnModuleDestroy {
       categoryName: round.categoryName,
       content: round.content,
       imageUrl: round.imageUrl,
+      imageUrls: round.imageUrls,
       attachments: round.attachments,
     };
   }
@@ -378,6 +381,13 @@ export class GameEngine implements OnModuleDestroy {
           order: i + 1,
         });
 
+        const imageUrls =
+          ex.imageUrls.length > 0
+            ? [...ex.imageUrls]
+            : ex.imageUrl
+              ? [ex.imageUrl]
+              : [];
+
         rounds.push({
           roundId: createdRound.id,
           order: createdRound.order,
@@ -388,7 +398,8 @@ export class GameEngine implements OnModuleDestroy {
           categoryNumber: ex.category?.number ?? 0,
           categoryName: ex.category?.name ?? '',
           content: ex.content,
-          imageUrl: ex.imageUrl,
+          imageUrl: imageUrls[0] ?? null,
+          imageUrls,
           attachments: ex.attachments.map((a) => ({
             fileName: a.fileName,
             url: a.url,

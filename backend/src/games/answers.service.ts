@@ -25,11 +25,28 @@ function normalizeShortAnswer(raw: string): string {
     .replace(/\s+/g, ' ');
 
   if (/^-?\d+[.,]\d+$/.test(s)) {
-    s = s.replace(',', '.').replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+    s = s
+      .replace(',', '.')
+      .replace(/(\.\d*?[1-9])0+$/, '$1')
+      .replace(/\.0+$/, '');
     if (s === '-0') s = '0';
   }
 
   return s;
+}
+
+function tryCompactSingleDigits(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!/^\d(?:[\s,;]+\d)+$/.test(trimmed)) return null;
+  return trimmed.replace(/[\s,;]+/g, '');
+}
+
+function tryNormalizeNumberTuple(raw: string): string | null {
+  const trimmed = raw
+    .trim()
+    .replace(/[\u2212\u2013\u2014]/g, '-');
+  if (!/^-?\d+(?:[\s,;]+-?\d+)+$/.test(trimmed)) return null;
+  return trimmed.split(/[\s,;]+/).join(' ');
 }
 
 export function checkShortAnswer(
@@ -39,7 +56,32 @@ export function checkShortAnswer(
   const normalized = normalizeShortAnswer(userAnswer);
   if (!normalized) return false;
 
-  return acceptedAnswers.some(
-    (accepted) => normalizeShortAnswer(accepted) === normalized,
+  const normalizedAccepted = acceptedAnswers.map(normalizeShortAnswer);
+  if (normalizedAccepted.includes(normalized)) {
+    return true;
+  }
+
+  const hasDecimalAccepted = acceptedAnswers.some((a) =>
+    /^-?\d+[.,]\d+$/.test(a.trim()),
   );
+
+  if (!hasDecimalAccepted) {
+    const compactedUserDigits = tryCompactSingleDigits(userAnswer);
+    if (compactedUserDigits) {
+      const matchedDigits = normalizedAccepted.some(
+        (acc) => /^\d{2,}$/.test(acc) && acc === compactedUserDigits,
+      );
+      if (matchedDigits) return true;
+    }
+
+    const userTuple = tryNormalizeNumberTuple(userAnswer);
+    if (userTuple) {
+      const matchedTuple = normalizedAccepted.some(
+        (acc) => /^-?\d+(?: -?\d+)+$/.test(acc) && acc === userTuple,
+      );
+      if (matchedTuple) return true;
+    }
+  }
+
+  return false;
 }

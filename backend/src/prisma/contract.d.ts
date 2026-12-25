@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'3927f7505fbb7f5ad1e2f0bb1a7d964d10b81ccc9f6052173fb0349b69adf4bb'>;
+  StorageHashBase<'bf346ab1f91b8c413f458787d93218904df4fbb5f5bb5e4b6e6d6ce23a3eb526'>;
 export type ExecutionHash =
   ExecutionHashBase<'9fa00552ede8808606641dff0c6accafcbe104b1793b9e91e1cc381b7f9a0aa7'>;
 export type ProfileHash =
@@ -316,8 +316,8 @@ type FieldTypeOverrides = {
           readonly input: 'CREDENTIALS' | 'GOOGLE' | 'YANDEX';
         };
         readonly role: {
-          readonly output: 'ADMIN' | 'DEFAULT';
-          readonly input: 'ADMIN' | 'DEFAULT';
+          readonly output: 'ADMIN' | 'MODERATOR' | 'DEFAULT';
+          readonly input: 'ADMIN' | 'MODERATOR' | 'DEFAULT';
         };
       };
     };
@@ -378,7 +378,10 @@ type ColumnTypeOverrides = {
         readonly output: 'CREDENTIALS' | 'GOOGLE' | 'YANDEX';
         readonly input: 'CREDENTIALS' | 'GOOGLE' | 'YANDEX';
       };
-      readonly role: { readonly output: 'ADMIN' | 'DEFAULT'; readonly input: 'ADMIN' | 'DEFAULT' };
+      readonly role: {
+        readonly output: 'ADMIN' | 'MODERATOR' | 'DEFAULT';
+        readonly input: 'ADMIN' | 'MODERATOR' | 'DEFAULT';
+      };
     };
   };
 };
@@ -438,7 +441,9 @@ export namespace Models {
     explanation: FieldOutputTypes['public']['Exercise']['explanation'];
     id: FieldOutputTypes['public']['Exercise']['id'];
     imagePublicId: FieldOutputTypes['public']['Exercise']['imagePublicId'];
+    imagePublicIds: FieldOutputTypes['public']['Exercise']['imagePublicIds'];
     imageUrl: FieldOutputTypes['public']['Exercise']['imageUrl'];
+    imageUrls: FieldOutputTypes['public']['Exercise']['imageUrls'];
     isActive: FieldOutputTypes['public']['Exercise']['isActive'];
     manuallyEdited: FieldOutputTypes['public']['Exercise']['manuallyEdited'];
     sourceId: FieldOutputTypes['public']['Exercise']['sourceId'];
@@ -1024,11 +1029,31 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly imagePublicIds: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', readonly []>;
+                  };
+                  readonly many: { readonly elementNullable: false };
+                };
                 readonly imageUrl: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                   readonly many: false;
+                };
+                readonly imageUrls: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', readonly []>;
+                  };
+                  readonly many: { readonly elementNullable: false };
                 };
                 readonly isActive: {
                   readonly dataType: 'pg/bool';
@@ -2599,7 +2624,7 @@ type ContractBase = Omit<
             };
             readonly Role: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['ADMIN', 'DEFAULT'];
+              readonly values: readonly ['ADMIN', 'MODERATOR', 'DEFAULT'];
             };
           };
         };
@@ -2889,9 +2914,19 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly imagePublicIds: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                readonly many: { readonly elementNullable: false };
+              };
               readonly imageUrl: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly imageUrls: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                readonly many: { readonly elementNullable: false };
               };
               readonly isActive: {
                 readonly nullable: false;
@@ -3019,7 +3054,9 @@ type ContractBase = Omit<
                 readonly explanation: { readonly column: 'explanation' };
                 readonly id: { readonly column: 'id' };
                 readonly imagePublicId: { readonly column: 'imagePublicId' };
+                readonly imagePublicIds: { readonly column: 'imagePublicIds' };
                 readonly imageUrl: { readonly column: 'imageUrl' };
+                readonly imageUrls: { readonly column: 'imageUrls' };
                 readonly isActive: { readonly column: 'isActive' };
                 readonly manuallyEdited: { readonly column: 'manuallyEdited' };
                 readonly sourceId: { readonly column: 'sourceId' };
@@ -4279,6 +4316,7 @@ type ContractBase = Omit<
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
               { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
+              { readonly name: 'MODERATOR'; readonly value: 'MODERATOR' },
               { readonly name: 'DEFAULT'; readonly value: 'DEFAULT' },
             ];
           };
@@ -4320,6 +4358,7 @@ type ContractBase = Omit<
           ];
           readonly Role: readonly [
             { readonly name: 'ADMIN'; readonly value: 'ADMIN' },
+            { readonly name: 'MODERATOR'; readonly value: 'MODERATOR' },
             { readonly name: 'DEFAULT'; readonly value: 'DEFAULT' },
           ];
         };

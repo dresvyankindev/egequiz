@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { CloudinaryService } from '../cloudinary/cloudinary.service.js';
 import { normalizeUsername } from './username.js';
+import type { Role } from '../auth/roles.guard.js';
 
 function violatesUniqueConstraint(error: unknown, constraint: string): boolean {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
@@ -29,7 +30,9 @@ type ProfileSource = {
   grade?: number | null;
   avatarUrl?: string | null;
   bannerUrl?: string | null;
-  role: 'ADMIN' | 'DEFAULT';
+  role: Role;
+  about?: string | null;
+  isPrivate: boolean;
 };
 
 function toProfile(user: ProfileSource) {
@@ -41,6 +44,8 @@ function toProfile(user: ProfileSource) {
     avatarUrl: user.avatarUrl ?? null,
     bannerUrl: user.bannerUrl ?? null,
     role: user.role,
+    about: user.about ?? null,
+    isPrivate: user.isPrivate,
   };
 }
 
@@ -177,11 +182,18 @@ export class UsersService {
     firstName?: string,
     lastName?: string,
     grade?: number,
+    about?: string | null,
+    isPrivate?: boolean,
   ) {
+    const normalizedAbout =
+      about === undefined ? undefined : about?.trim() || null;
+
     const user = await this.users.where({ id }).update({
       firstName,
       lastName,
       grade,
+      about: normalizedAbout,
+      isPrivate,
     });
 
     if (!user) throw new NotFoundException('Пользователь не найден.');

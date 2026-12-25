@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { animate, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Button, Tooltip } from '@heroui/react';
+import { AnimatedPoints } from '../components/animated-points';
 import { MarkdownContent } from '../components/markdown';
 import {
   FaBolt,
@@ -38,43 +39,6 @@ interface CorrectRoundPlayer {
   answerTimeMs: number | null;
   rank: number;
 }
-
-interface AnimatedPointsProps {
-  value: number;
-  delay?: number;
-  duration?: number;
-  prefix?: string;
-}
-
-const AnimatedPoints: React.FC<AnimatedPointsProps> = ({
-  value,
-  delay = 0,
-  duration = 0.7,
-  prefix = '+',
-}) => {
-  const [display, setDisplay] = useState(0);
-
-  useEffect(() => {
-    setDisplay(0);
-    if (value <= 0) return;
-
-    const controls = animate(0, value, {
-      duration,
-      delay,
-      ease: [0.16, 1, 0.3, 1],
-      onUpdate: (latest) => setDisplay(Math.round(latest)),
-    });
-
-    return () => controls.stop();
-  }, [value, delay, duration]);
-
-  return (
-    <span className="tabular-nums">
-      {prefix}
-      {display}
-    </span>
-  );
-};
 
 const FitAnswerText: React.FC<{ text: string }> = React.memo(({ text }) => {
   const containerRef = useRef<HTMLDivElement>(null);

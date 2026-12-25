@@ -8,7 +8,8 @@ import { useTransitionRouter } from 'next-transition-router'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { BiArrowBack } from 'react-icons/bi'
 import { FaMoon, FaSun } from 'react-icons/fa'
-import { FaArrowLeft, FaArrowRightFromBracket, FaUser } from 'react-icons/fa6'
+import { FaArrowLeft, FaArrowRightFromBracket } from 'react-icons/fa6'
+import { MdPerson } from 'react-icons/md'
 import { LuLogIn } from 'react-icons/lu'
 import ProjectLogo from './components/ege'
 import { HiSpeakerWave, HiSpeakerXMark } from 'react-icons/hi2'
@@ -43,7 +44,6 @@ const LeaveModal = ({
     setLeavingGame(true)
     try {
       onOpenChange(false)
-      // Даём оверлею HeroUI (100ms) корректно закрыться и снять lock со скролла перед TransitionRouter
       await new Promise((resolve) => setTimeout(resolve, 120))
       const { redirected } = await leaveActiveGame()
       if (!redirected) router.replace('/')
@@ -209,7 +209,7 @@ const Header = () => {
                       className="rounded-xl bg-bg-ascend border border-border text-fg hover:bg-bg-raised px-3 text-sm sm:text-base"
                       onPress={() => router.push('/me')}
                     >
-                      <FaUser />
+                      <MdPerson />
                       <span className="max-[24rem]:hidden">Профиль</span>
                     </Button>
                   ) : (

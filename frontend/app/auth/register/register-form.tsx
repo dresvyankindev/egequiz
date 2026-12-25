@@ -223,7 +223,7 @@ const RegisterForm = () => {
         <Button
           type="button"
           onPress={() => router.push(`${process.env.NEXT_PUBLIC_API_URL ?? ''}/auth/google`)}
-          className="w-full h-max py-2.5 text-base text-white bg-linear-30 from-[#4285F4] via-[#EA4335] to-[#34A853] rounded-xl text-shadow-sm"
+          className="w-full h-max py-2.5 text-base text-white bg-[#4285F4] hover:bg-[#3367d6] rounded-xl text-shadow-sm"
         >
           <GrGoogle className="drop-shadow-sm" /> Google
         </Button>

@@ -1,4 +1,14 @@
-import { IsIn, IsInt, IsOptional, IsString, Length, Matches } from 'class-validator'
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator'
 
 export class UpdateDto {
     @IsOptional()
@@ -33,4 +43,20 @@ export class UpdateDto {
         message: 'Выберите 9, 10 или 11 класс.'
     })
     grade?: number
+
+    @IsOptional()
+    @ValidateIf((_, value) => value !== null)
+    @IsString({
+        message: 'Описание «О себе» должно быть строкой.'
+    })
+    @MaxLength(200, {
+        message: 'Описание «О себе» должно быть не длиннее 200 символов.'
+    })
+    about?: string | null
+
+    @IsOptional()
+    @IsBoolean({
+        message: 'Поле приватности должно быть булевым значением.'
+    })
+    isPrivate?: boolean
 }

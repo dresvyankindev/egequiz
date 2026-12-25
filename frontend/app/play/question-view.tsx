@@ -36,6 +36,7 @@ const QuestionView: React.FC<QuestionViewProps> = ({
 }) => {
   const [answerInput, setAnswerInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [headerHeight, setHeaderHeight] = useState(72);
 
@@ -52,6 +53,7 @@ const QuestionView: React.FC<QuestionViewProps> = ({
   useEffect(() => {
     setAnswerInput('');
     setIsSubmitting(false);
+    setZoomedImageUrl(null);
   }, [data.roundIndex]);
 
   useEffect(() => {
@@ -90,6 +92,12 @@ const QuestionView: React.FC<QuestionViewProps> = ({
   }
 
   const { question } = data;
+  const questionImages =
+    question.imageUrls && question.imageUrls.length > 0
+      ? question.imageUrls
+      : question.imageUrl
+        ? [question.imageUrl]
+        : [];
 
   return (
     <div className="min-h-screen relative text-fg flex flex-col">
@@ -224,13 +232,27 @@ const QuestionView: React.FC<QuestionViewProps> = ({
               {question.content}
             </MarkdownContent>
 
-            {question.imageUrl && (
-              <div className="flex justify-center">
-                <img
-                  src={question.imageUrl}
-                  alt="Иллюстрация к заданию"
-                  className="max-h-80 w-auto rounded-2xl border border-border bg-white p-2 object-contain"
-                />
+            {questionImages.length > 0 && (
+              <div className="flex flex-col items-center gap-3">
+                {questionImages.map((imgUrl, idx) => (
+                  <button
+                    key={`${imgUrl}-${idx}`}
+                    type="button"
+                    onClick={() => setZoomedImageUrl(imgUrl)}
+                    className="group relative flex justify-center w-full cursor-zoom-in focus:outline-none"
+                    aria-label={`Открыть иллюстрацию ${idx + 1} в полном размере`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={
+                        questionImages.length > 1
+                          ? `Иллюстрация ${idx + 1} к заданию`
+                          : 'Иллюстрация к заданию'
+                      }
+                      className="max-h-80 max-w-full w-auto rounded-2xl border border-border bg-white p-2 object-contain transition-transform group-hover:scale-[1.01]"
+                    />
+                  </button>
+                ))}
               </div>
             )}
 
@@ -301,6 +323,20 @@ const QuestionView: React.FC<QuestionViewProps> = ({
           )}
         </motion.div>
       </div>
+      {zoomedImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setZoomedImageUrl(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out"
+        >
+          <img
+            src={zoomedImageUrl}
+            alt="Иллюстрация к заданию в полном размере"
+            className="max-h-[90vh] max-w-[95vw] w-auto rounded-2xl bg-white p-2 object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 };

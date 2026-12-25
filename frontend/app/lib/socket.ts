@@ -77,6 +77,7 @@ export interface PublicQuestionPayload {
   categoryName: string;
   content: string;
   imageUrl: string | null;
+  imageUrls: string[];
   attachments: QuestionAttachment[];
 }
 
