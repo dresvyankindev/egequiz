@@ -10,8 +10,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react'
-import { FaCamera, FaLock, FaTrash, FaUser } from 'react-icons/fa'
-import { FaGear, FaShieldHalved } from 'react-icons/fa6'
+import { FaLock, FaTrash, FaUser } from 'react-icons/fa'
+import { FaShieldHalved } from 'react-icons/fa6'
 import { FiLogOut } from 'react-icons/fi'
 import { IoCheckmark } from 'react-icons/io5'
 import { AuthField } from '../auth/form-fields'
@@ -22,6 +22,7 @@ import {
   validatePassword,
 } from '../auth/validation'
 import type { UserProfile } from '../lib/users'
+import { getInitials } from '../lib/utils/getInitials'
 
 type TabKey = 'profile' | 'security'
 type GradeChoice = 9 | 10 | 11 | null
@@ -56,14 +57,6 @@ function getApiUrl() {
     process.env.API_URL ||
     'http://localhost:3001'
   ).replace(/\/$/, '')
-}
-
-function getInitials(profile: UserProfile) {
-  const first = profile.firstName?.trim()
-  const last = profile.lastName?.trim()
-  if (first && last) return `${first[0]}${last[0]}`.toUpperCase()
-  const source = first || last || profile.username.trim()
-  return source.slice(0, 2).toUpperCase() || '??'
 }
 
 const OptionsModal: FC<OptionsModalProps> = ({
@@ -316,7 +309,7 @@ const OptionsModal: FC<OptionsModalProps> = ({
     }
   }
 
-  const initials = getInitials(profile)
+  const initials = getInitials(profile.firstName, profile.lastName, profile.username)
 
   return (
     <Modal onOpenChange={(open) => { if (open) syncFromProfile() }}>
@@ -349,8 +342,8 @@ const OptionsModal: FC<OptionsModalProps> = ({
                     setFeedback(null)
                   }}
                   className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-sm font-medium transition-all cursor-pointer ${tab === 'profile'
-                      ? 'bg-bg-ascend text-fg shadow-xs border border-border/80'
-                      : 'text-fg-muted hover:text-fg border border-transparent'
+                    ? 'bg-bg-ascend text-fg shadow-xs border border-border/80'
+                    : 'text-fg-muted hover:text-fg border border-transparent'
                     }`}
                 >
                   <FaUser className="size-3.5" />
@@ -365,8 +358,8 @@ const OptionsModal: FC<OptionsModalProps> = ({
                     setFeedback(null)
                   }}
                   className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-sm font-medium transition-all cursor-pointer ${tab === 'security'
-                      ? 'bg-bg-ascend text-fg shadow-xs border border-border/80'
-                      : 'text-fg-muted hover:text-fg border border-transparent'
+                    ? 'bg-bg-ascend text-fg shadow-xs border border-border/80'
+                    : 'text-fg-muted hover:text-fg border border-transparent'
                     }`}
                 >
                   <FaShieldHalved className="size-3.5" />
@@ -383,8 +376,8 @@ const OptionsModal: FC<OptionsModalProps> = ({
                     transition={{ duration: reduceMotion ? 0 : 0.18 }}
                     role="status"
                     className={`rounded-2xl px-3.5 py-2.5 text-sm font-medium ${feedback.tone === 'success'
-                        ? 'bg-status-success-bg text-status-success'
-                        : 'bg-status-danger-bg text-status-danger'
+                      ? 'bg-status-success-bg text-status-success'
+                      : 'bg-status-danger-bg text-status-danger'
                       }`}
                   >
                     {feedback.text}
@@ -436,7 +429,7 @@ const OptionsModal: FC<OptionsModalProps> = ({
                             type="button"
                             isDisabled={avatarPending}
                             onPress={handleAvatarRemove}
-                            className="h-max py-1.5 px-2.5 rounded-xl text-xs sm:text-sm font-medium bg-status-danger-bg text-status-danger hover:bg-status-danger/15 gap-1.5"
+                            className="h-max py-1.5 px-2.5 rounded-xl text-xs sm:text-sm font-medium bg-status-danger-bg border border-status-danger/20 text-status-danger hover:bg-status-danger-bg-hover hover:border-status-danger/35 gap-1.5"
                           >
                             <FaTrash className="size-3" />
                             Удалить
@@ -500,8 +493,8 @@ const OptionsModal: FC<OptionsModalProps> = ({
                                 setFeedback(null)
                               }}
                               className={`rounded-xl py-2 px-2.5 text-xs sm:text-sm font-semibold border transition-all cursor-pointer ${active
-                                  ? 'bg-linear-30 from-quiz-title-start to-quiz-title-end text-gray-50 scale-105'
-                                  : 'bg-bg-raised/70 text-fg-muted border-border hover:bg-bg-subtle hover:text-fg'
+                                ? 'bg-linear-30 from-quiz-title-start to-quiz-title-end text-gray-50 border-transparent shadow-sm'
+                                : 'bg-bg-raised/70 text-fg-muted border-border hover:bg-bg-subtle hover:text-fg'
                                 }`}
                             >
                               {option.label}
@@ -517,11 +510,10 @@ const OptionsModal: FC<OptionsModalProps> = ({
                           О себе
                         </label>
                         <span
-                          className={`text-xs tabular-nums ${
-                            about.length > ABOUT_MAX_LENGTH
-                              ? 'text-status-danger'
-                              : 'text-fg-subtle'
-                          }`}
+                          className={`text-xs tabular-nums ${about.length > ABOUT_MAX_LENGTH
+                            ? 'text-status-danger'
+                            : 'text-fg-subtle'
+                            }`}
                         >
                           {about.length}/{ABOUT_MAX_LENGTH}
                         </span>
@@ -537,11 +529,10 @@ const OptionsModal: FC<OptionsModalProps> = ({
                           setFeedback(null)
                         }}
                         placeholder="Расскажите немного о себе или какие предметы сдаёте"
-                        className={`w-full resize-none rounded-2xl bg-bg-raised/70 border px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors focus:border-accent ${
-                          profileTouched && aboutError
-                            ? 'border-status-danger'
-                            : 'border-border'
-                        }`}
+                        className={`w-full resize-none rounded-2xl bg-bg-raised/70 border px-3.5 py-2.5 text-sm text-fg placeholder:text-fg-subtle outline-none transition-colors focus:border-accent ${profileTouched && aboutError
+                          ? 'border-status-danger'
+                          : 'border-border'
+                          }`}
                       />
                       {profileTouched && aboutError && (
                         <span className="text-xs text-status-danger">{aboutError}</span>
@@ -634,15 +625,23 @@ const OptionsModal: FC<OptionsModalProps> = ({
               )}
             </Modal.Body>
 
-            <Modal.Footer className="px-5 sm:px-6 py-4 border-t border-border flex items-center justify-between gap-3">
+            <Modal.Footer className="mt-0 px-4 py-5 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+              <Button
+                type="button"
+                slot="close"
+                isDisabled={loggingOut}
+                className="w-full h-11 rounded-xl text-sm font-medium bg-bg-raised border border-border text-fg hover:bg-bg-subtle"
+              >
+                Закрыть
+              </Button>
               <Button
                 type="button"
                 isDisabled={loggingOut}
                 onPress={onLogout}
-                className="w-full h-max py-2.5 rounded-2xl text-sm font-semibold bg-status-danger-bg text-status-danger border border-status-danger/25 hover:bg-status-danger/15 gap-2"
+                className="w-full h-11 rounded-xl text-sm font-medium gap-2 bg-status-danger-bg border border-status-danger/20 text-status-danger hover:bg-status-danger-bg-hover hover:border-status-danger/35"
               >
                 <FiLogOut className="size-4" />
-                {loggingOut ? 'Выходим…' : 'Выйти из аккаунта'}
+                <span>{loggingOut ? 'Выходим…' : 'Выйти из аккаунта'}</span>
               </Button>
             </Modal.Footer>
           </Modal.Dialog>

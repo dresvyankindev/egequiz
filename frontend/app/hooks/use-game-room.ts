@@ -9,7 +9,7 @@ import {
   leaveGameRequest,
   registerActiveLeaveHandler,
   type AuthMeUser,
-} from '../lib/games';
+} from '@/app/lib/games';
 import {
   createGameSocket,
   type ChatMessagePayload,
@@ -25,7 +25,27 @@ import {
   type RoundReviewPayload,
   type SubmitAnswerAck,
   type UpdateGameSettingsPayload,
-} from '../lib/socket';
+} from '@/app/lib/socket';
+
+export interface RoomExitInfo {
+  reason: 'kicked' | 'cancelled';
+  message: string;
+}
+
+function rebasePhaseWindow(
+  phaseStartedAt: number,
+  phaseEndsAt: number,
+  serverNow?: number,
+): { phaseStartedAt: number; phaseEndsAt: number } {
+  if (typeof serverNow !== 'number' || !Number.isFinite(serverNow)) {
+    return { phaseStartedAt, phaseEndsAt };
+  }
+  const offset = serverNow - Date.now();
+  return {
+    phaseStartedAt: phaseStartedAt - offset,
+    phaseEndsAt: phaseEndsAt - offset,
+  };
+}
 
 export function useGameRoom() {
   const router = useTransitionRouter();
@@ -54,6 +74,8 @@ export function useGameRoom() {
   const [isLeaving, setIsLeaving] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [roomExit, setRoomExit] = useState<RoomExitInfo | null>(null);
+  const [connectAttempt, setConnectAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +92,7 @@ export function useGameRoom() {
     setChatMessages([]);
     setIsStarting(false);
     setError(null);
+    setRoomExit(null);
 
     const socket = createGameSocket();
     socketRef.current = socket;
@@ -149,7 +172,16 @@ export function useGameRoom() {
         if (cancelled) return;
         setIsStarting(false);
         setError(null);
-        setCountdown(payload);
+        const rebased = rebasePhaseWindow(
+          payload.phaseStartedAt,
+          payload.phaseEndsAt,
+          payload.serverNow,
+        );
+        setCountdown({
+          ...payload,
+          phaseStartedAt: rebased.phaseStartedAt,
+          phaseEndsAt: rebased.phaseEndsAt,
+        });
         setQuestion(null);
         setAnsweredUserIds([]);
         setMyAnswer(null);
@@ -160,7 +192,16 @@ export function useGameRoom() {
       socket.on('game:question', (payload: QuestionPhasePayload) => {
         if (cancelled) return;
         setError(null);
-        setQuestion(payload);
+        const rebased = rebasePhaseWindow(
+          payload.phaseStartedAt,
+          payload.phaseEndsAt,
+          payload.serverNow,
+        );
+        setQuestion({
+          ...payload,
+          phaseStartedAt: rebased.phaseStartedAt,
+          phaseEndsAt: rebased.phaseEndsAt,
+        });
         setAnsweredUserIds([]);
         setMyAnswer(null);
         setReview(null);
@@ -175,7 +216,16 @@ export function useGameRoom() {
       socket.on('game:review', (payload: RoundReviewPayload) => {
         if (cancelled) return;
         setError(null);
-        setReview(payload);
+        const rebased = rebasePhaseWindow(
+          payload.phaseStartedAt,
+          payload.phaseEndsAt,
+          payload.serverNow,
+        );
+        setReview({
+          ...payload,
+          phaseStartedAt: rebased.phaseStartedAt,
+          phaseEndsAt: rebased.phaseEndsAt,
+        });
         setPhase('REVIEW');
       });
 
@@ -191,14 +241,20 @@ export function useGameRoom() {
         setError(null);
         setIsStarting(false);
 
+        const rebased = rebasePhaseWindow(
+          sync.phaseStartedAt,
+          sync.phaseEndsAt,
+          sync.serverNow,
+        );
+
         if (sync.phase === 'COUNTDOWN' && sync.countdown) {
           setCountdown({
             phase: 'COUNTDOWN',
             roundIndex: sync.roundIndex,
             roundNumber: sync.roundNumber,
             totalRounds: sync.totalRounds,
-            phaseStartedAt: sync.phaseStartedAt,
-            phaseEndsAt: sync.phaseEndsAt,
+            phaseStartedAt: rebased.phaseStartedAt,
+            phaseEndsAt: rebased.phaseEndsAt,
             subjectName: sync.countdown.subjectName,
             categoryNumber: sync.countdown.categoryNumber,
             categoryName: sync.countdown.categoryName,
@@ -210,8 +266,8 @@ export function useGameRoom() {
             roundIndex: sync.roundIndex,
             roundNumber: sync.roundNumber,
             totalRounds: sync.totalRounds,
-            phaseStartedAt: sync.phaseStartedAt,
-            phaseEndsAt: sync.phaseEndsAt,
+            phaseStartedAt: rebased.phaseStartedAt,
+            phaseEndsAt: rebased.phaseEndsAt,
             timeLimitSec: sync.question.timeLimitSec,
             question: {
               exerciseId: sync.question.exerciseId,
@@ -239,12 +295,22 @@ export function useGameRoom() {
                     Date.now() + sync.question.myAnswer.cooldownRemainingMs,
                   isCorrect: sync.question.myAnswer.isCorrect,
                   points: sync.question.myAnswer.points,
+                  answerText: sync.question.myAnswer.answerText ?? null,
                 }
               : null,
           );
           setPhase('QUESTION');
         } else if (sync.phase === 'REVIEW' && sync.review) {
-          setReview(sync.review);
+          const rebasedReview = rebasePhaseWindow(
+            sync.review.phaseStartedAt,
+            sync.review.phaseEndsAt,
+            sync.review.serverNow ?? sync.serverNow,
+          );
+          setReview({
+            ...sync.review,
+            phaseStartedAt: rebasedReview.phaseStartedAt,
+            phaseEndsAt: rebasedReview.phaseEndsAt,
+          });
           setPhase('REVIEW');
         }
       });
@@ -261,12 +327,26 @@ export function useGameRoom() {
 
       socket.on('game:cancelled', () => {
         if (cancelled) return;
-        routerRef.current.replace('/');
+        socket.removeAllListeners();
+        socket.disconnect();
+        socketRef.current = null;
+        setIsConnected(false);
+        setRoomExit({
+          reason: 'cancelled',
+          message: 'Комната была закрыта.',
+        });
       });
 
-      socket.on('game:kicked', () => {
+      socket.on('game:kicked', (payload?: { message?: string }) => {
         if (cancelled) return;
-        routerRef.current.replace('/');
+        socket.removeAllListeners();
+        socket.disconnect();
+        socketRef.current = null;
+        setIsConnected(false);
+        setRoomExit({
+          reason: 'kicked',
+          message: payload?.message || 'Хост исключил вас из комнаты.',
+        });
       });
 
       socket.on('game:error', (payload: GameErrorPayload) => {
@@ -287,6 +367,10 @@ export function useGameRoom() {
       socket.disconnect();
       socketRef.current = null;
     };
+  }, [connectAttempt]);
+
+  const retry = useCallback(() => {
+    setConnectAttempt((prev) => prev + 1);
   }, []);
 
   const leave = useCallback(async () => {
@@ -362,6 +446,7 @@ export function useGameRoom() {
                     cooldownUntil: 0,
                     isCorrect: res.isCorrect,
                     points: res.points,
+                    answerText: answer,
                   }));
                 } else {
                   setMyAnswer({
@@ -370,6 +455,7 @@ export function useGameRoom() {
                     cooldownUntil: Date.now() + res.cooldownMs,
                     isCorrect: false,
                     points: 0,
+                    answerText: answer,
                   });
                 }
               }
@@ -390,9 +476,9 @@ export function useGameRoom() {
   useEffect(
     () =>
       registerActiveLeaveHandler(leave, {
-        requireConfirm: phase !== 'FINISHED',
+        requireConfirm: phase !== 'FINISHED' && roomExit === null,
       }),
-    [leave, phase],
+    [leave, phase, roomExit],
   );
 
   return {
@@ -412,6 +498,8 @@ export function useGameRoom() {
     isLeaving,
     isStarting,
     error,
+    roomExit,
+    retry,
     leave,
     updateSettings,
     kickPlayer,

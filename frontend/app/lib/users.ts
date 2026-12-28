@@ -36,6 +36,8 @@ export interface WeeklyActivityDay {
   day: string
   solved: number
   isPeak?: boolean
+  /** Set by the backend so the client never has to guess the user's timezone. */
+  isToday?: boolean
 }
 
 export type CategoryFocusStatus = 'weak' | 'practice' | 'ok' | 'strong'

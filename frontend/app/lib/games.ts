@@ -83,34 +83,55 @@ async function requestJson<T>(
   }
 }
 
-export function createGame(maxPlayers: number, questionsCount: number) {
-  return requestJson<GameRef>('/games', {
+const activeGameListeners = new Set<() => void>();
+
+export function subscribeActiveGameChange(listener: () => void) {
+  activeGameListeners.add(listener);
+  return () => {
+    activeGameListeners.delete(listener);
+  };
+}
+
+export function notifyActiveGameChanged() {
+  for (const listener of activeGameListeners) {
+    listener();
+  }
+}
+
+export async function createGame(maxPlayers: number, questionsCount: number) {
+  const res = await requestJson<GameRef>('/games', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ maxPlayers, questionsCount }),
   });
+  if (res.ok) notifyActiveGameChanged();
+  return res;
 }
 
-export function joinGame(code: string) {
-  return requestJson<GameRef>('/games/join', {
+export async function joinGame(code: string) {
+  const res = await requestJson<GameRef>('/games/join', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code: code.trim().toUpperCase() }),
   });
+  if (res.ok) notifyActiveGameChanged();
+  return res;
 }
 
 export function getActiveGame() {
   return requestJson<{ id: number; code: string } | null>('/games/active');
 }
 
-export function leaveGameRequest() {
-  return requestJson<{
+export async function leaveGameRequest() {
+  const res = await requestJson<{
     code: string;
     cancelled: boolean;
     newHostId: number | null;
   }>('/games/leave', {
     method: 'POST',
   });
+  if (res.ok) notifyActiveGameChanged();
+  return res;
 }
 
 export function getCurrentAuthUser() {

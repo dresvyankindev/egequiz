@@ -39,7 +39,7 @@ const markdownComponents: Components = {
       alt={alt ?? ''}
       loading="lazy"
       className={cn(
-        'my-4 max-h-96 max-w-full h-auto rounded-2xl border border-border object-contain',
+        'my-4 max-h-96 max-w-full h-auto rounded-2xl border border-border object-contain dark:bg-white/95 dark:p-2',
         className,
       )}
       {...props}

@@ -450,7 +450,7 @@ export class GamesService {
 
           await tx.orm.public.GameSubject.where((gs) =>
             gs.gameId.eq(game.id),
-          ).delete();
+          ).deleteAndCount();
 
           for (const subjectId of requestedSubjectIds) {
             await tx.orm.public.GameSubject.create({
@@ -472,7 +472,7 @@ export class GamesService {
         if (effectiveSubjectIds.length === 0) {
           await tx.orm.public.GameCategory.where((gc) =>
             gc.gameId.eq(game.id),
-          ).delete();
+          ).deleteAndCount();
         } else if (hasCategoriesPatch) {
           const requestedCategoryIds = parseUniquePositiveIntArray(
             patch.categoryIds,
@@ -494,7 +494,7 @@ export class GamesService {
 
           await tx.orm.public.GameCategory.where((gc) =>
             gc.gameId.eq(game.id),
-          ).delete();
+          ).deleteAndCount();
 
           for (const categoryId of validCategoryIds) {
             await tx.orm.public.GameCategory.create({
@@ -520,7 +520,7 @@ export class GamesService {
           if (staleIds.length > 0) {
             await tx.orm.public.GameCategory.where((gc) =>
               gc.id.in(staleIds),
-            ).delete();
+            ).deleteAndCount();
           }
         }
       }

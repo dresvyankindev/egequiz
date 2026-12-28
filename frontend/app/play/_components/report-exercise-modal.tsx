@@ -6,8 +6,8 @@ import { FaArrowLeft, FaFlag } from 'react-icons/fa6';
 import {
   submitExerciseReport,
   type ReportReason,
-} from '../lib/reports';
-import { cn } from '../lib/utils/cn';
+} from '@/app/lib/reports';
+import { cn } from '@/app/lib/utils/cn';
 
 export interface ReportTarget {
   exerciseId: number;
@@ -15,7 +15,7 @@ export interface ReportTarget {
   defaultReason?: ReportReason;
 }
 
-interface ReportExerciseModalProps {
+export interface ReportExerciseModalProps {
   target: ReportTarget | null;
   onClose: () => void;
   onReported: (exerciseId: number) => void;
@@ -55,7 +55,7 @@ const QUESTION_REPORT_REASONS: ReadonlyArray<{
 
 const MAX_DESCRIPTION_LENGTH = 500;
 
-const ReportExerciseModal: React.FC<ReportExerciseModalProps> = ({
+export const ReportExerciseModal: React.FC<ReportExerciseModalProps> = ({
   target,
   onClose,
   onReported,
@@ -129,7 +129,7 @@ const ReportExerciseModal: React.FC<ReportExerciseModalProps> = ({
               </div>
             </Modal.Header>
 
-            <Modal.Body className="px-6 pb-4 flex flex-col gap-2">
+            <Modal.Body className="px-6 pb-5 flex flex-col gap-2">
               <span className="text-fg text-base">Причина жалобы</span>
               <div className="flex flex-col gap-2.5">
                 {QUESTION_REPORT_REASONS.map((r) => {
@@ -181,22 +181,22 @@ const ReportExerciseModal: React.FC<ReportExerciseModalProps> = ({
               )}
             </Modal.Body>
 
-            <Modal.Footer className="grid grid-cols-1 sm:grid-cols-2 gap-0 p-0 border-t border-border">
+            <Modal.Footer className="mt-0 px-4 py-5 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <Button
                 isDisabled={isSubmitting}
                 onPress={onClose}
-                className="rounded-none bg-bg-root/75 hover:bg-bg-root text-fg w-full py-2.5 h-max text-base"
+                className="w-full h-11 rounded-xl text-sm font-medium gap-2 bg-bg-raised border border-border text-fg hover:bg-bg-subtle"
               >
-                <FaArrowLeft />
-                Назад
+                <FaArrowLeft className="size-3.5" />
+                <span>Назад</span>
               </Button>
               <Button
                 isDisabled={isSubmitting}
                 onPress={() => void handleSubmit()}
-                className="rounded-none w-full py-2.5 h-max text-base bg-danger-soft text-danger"
+                className="w-full h-11 rounded-xl text-sm font-medium gap-2 bg-status-danger-bg border border-status-danger/20 text-status-danger hover:bg-status-danger-bg-hover hover:border-status-danger/35"
               >
-                <FaFlag />
-                {isSubmitting ? 'Отправка…' : 'Отправить жалобу'}
+                <FaFlag className="size-3.5" />
+                <span>{isSubmitting ? 'Отправка…' : 'Отправить жалобу'}</span>
               </Button>
             </Modal.Footer>
           </Modal.Dialog>
@@ -205,5 +205,3 @@ const ReportExerciseModal: React.FC<ReportExerciseModalProps> = ({
     </Modal>
   );
 };
-
-export default ReportExerciseModal;

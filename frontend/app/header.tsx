@@ -1,17 +1,18 @@
 'use client'
 
-import { Button, Modal, Tooltip } from '@heroui/react'
+import { Button, Modal, Slider } from '@heroui/react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useTheme } from 'next-themes'
 import { usePathname } from 'next/navigation'
 import { useTransitionRouter } from 'next-transition-router'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BiArrowBack } from 'react-icons/bi'
 import { FaMoon, FaSun } from 'react-icons/fa'
-import { FaArrowLeft, FaArrowRightFromBracket } from 'react-icons/fa6'
+import { FaArrowRightFromBracket } from 'react-icons/fa6'
 import { MdPerson } from 'react-icons/md'
 import { LuLogIn } from 'react-icons/lu'
 import ProjectLogo from './components/ege'
+import ActiveGame from './components/active-game'
 import { HiSpeakerWave, HiSpeakerXMark } from 'react-icons/hi2'
 import { cn } from './lib/utils/cn'
 import {
@@ -56,11 +57,11 @@ const LeaveModal = ({
     <Modal isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal.Backdrop variant="blur" className="px-4">
         <Modal.Container placement="center">
-          <Modal.Dialog className="bg-bg-ascend border border-border rounded-3xl max-w-md w-full shadow-xl p-0">
+          <Modal.Dialog className="bg-bg-ascend border border-border rounded-3xl max-w-md w-full shadow-xl p-0 overflow-hidden">
             <Modal.CloseTrigger />
 
-            <Modal.Header className="items-center flex flex-row text-center px-6 pt-6 justify-center">
-              <div className="size-12 rounded-2xl bg-status-danger-bg text-status-danger flex items-center justify-center">
+            <Modal.Header className="items-center flex gap-3 text-center px-6 pt-6 justify-center">
+              <div className="size-12 rounded-2xl bg-status-danger-bg border border-status-danger/20 text-status-danger flex items-center justify-center">
                 <FaArrowRightFromBracket className="size-5" />
               </div>
               <span className="text-xl font-semibold text-fg">
@@ -68,22 +69,21 @@ const LeaveModal = ({
               </span>
             </Modal.Header>
 
-            <Modal.Body className="text-center text-sm text-fg-muted mt-2 px-6">
+            <Modal.Body className="text-center text-sm leading-relaxed text-fg-muted mt-2 px-6 pb-6">
               Вы уверены, что хотите выйти? Если игра уже начнётся, вернуться в эту комнату не получится.
             </Modal.Body>
 
-            <Modal.Footer className="grid grid-cols-1 sm:grid-cols-2 gap-0 mt-12 p-0">
+            <Modal.Footer className="mt-0 px-4 py-5 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <Button
                 isDisabled={leavingGame}
-                className="w-full h-max py-2.5 rounded-none text-base font-medium bg-accent text-accent-foreground hover:bg-accent-hover transition-colors"
+                className="w-full h-11 rounded-xl text-sm font-medium bg-accent text-accent-foreground hover:bg-accent-hover"
                 onPress={() => onOpenChange(false)}
               >
-                <FaArrowLeft />
                 Остаться
               </Button>
               <Button
                 isDisabled={leavingGame}
-                className="w-full h-max py-2.5 rounded-none text-base font-medium gap-2 bg-status-danger-bg text-status-danger hover:bg-status-danger hover:text-white transition-colors"
+                className="w-full h-11 rounded-xl text-sm font-medium gap-2 bg-status-danger-bg border border-status-danger/20 text-status-danger hover:bg-status-danger-bg-hover hover:border-status-danger/35"
                 onPress={handleLeaveGame}
               >
                 <FaArrowRightFromBracket className="size-3.5" />
@@ -101,10 +101,72 @@ const Header = () => {
   const [mounted, setMounted] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isLeaveModalOpened, setIsLeaveModalOpened] = useState(false)
+  const [volume, setVolume] = useState(70)
   const [isMuted, setIsMuted] = useState(false)
+  const [isVolumeOpen, setIsVolumeOpen] = useState(false)
+  const lastVolumeRef = useRef(70)
+  const volumeCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const { resolvedTheme, setTheme } = useTheme()
   const router = useTransitionRouter()
   const pathname = usePathname()
+
+  useEffect(() => {
+    return () => {
+      if (volumeCloseTimerRef.current) {
+        clearTimeout(volumeCloseTimerRef.current)
+      }
+    }
+  }, [])
+
+  function openVolumePopover() {
+    if (volumeCloseTimerRef.current) {
+      clearTimeout(volumeCloseTimerRef.current)
+      volumeCloseTimerRef.current = null
+    }
+    setIsVolumeOpen(true)
+  }
+
+  function scheduleCloseVolumePopover() {
+    if (volumeCloseTimerRef.current) {
+      clearTimeout(volumeCloseTimerRef.current)
+    }
+    volumeCloseTimerRef.current = setTimeout(() => {
+      setIsVolumeOpen(false)
+    }, 180)
+  }
+
+  function handleToggleMute() {
+    if (isMuted || volume === 0) {
+      const restored = lastVolumeRef.current > 0 ? lastVolumeRef.current : 70
+      setVolume(restored)
+      setIsMuted(false)
+    } else {
+      lastVolumeRef.current = volume
+      setIsMuted(true)
+    }
+  }
+
+  function handleVolumeChange(value: number | number[]) {
+    const next = Math.max(0, Math.min(100, Array.isArray(value) ? value[0] : value))
+    if (next === 0) {
+      setVolume(0)
+      setIsMuted(true)
+    } else {
+      lastVolumeRef.current = next
+      setVolume(next)
+      setIsMuted(false)
+    }
+  }
+
+  function handleExitGameClick() {
+    if (shouldConfirmActiveLeave()) {
+      setIsLeaveModalOpened(true)
+    } else {
+      void leaveActiveGame().then(({ redirected }) => {
+        if (!redirected) router.replace('/')
+      })
+    }
+  }
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -175,7 +237,14 @@ const Header = () => {
             <div className="mx-auto w-full container flex justify-between items-center gap-2">
               <button
                 type="button"
-                onClick={() => !isHome && router.push('/')}
+                onClick={() => {
+                  if (isHome) return
+                  if (isGame) {
+                    handleExitGameClick()
+                    return
+                  }
+                  router.push('/')
+                }}
                 className={`pointer-events-auto flex gap-2 items-center min-w-0 text-left ${isHome ? 'cursor-default' : 'cursor-pointer'}`}
               >
                 <div className="relative">
@@ -224,15 +293,7 @@ const Header = () => {
                 ) : isGame ? (
                   <Button
                     className="rounded-xl bg-bg-raised border border-border text-fg hover:bg-bg-subtle px-3 text-sm sm:text-base"
-                    onPress={() => {
-                      if (shouldConfirmActiveLeave()) {
-                        setIsLeaveModalOpened(true)
-                      } else {
-                        void leaveActiveGame().then(({ redirected }) => {
-                          if (!redirected) router.replace('/')
-                        })
-                      }
-                    }}
+                    onPress={handleExitGameClick}
                   >
                     <FaArrowRightFromBracket />
                     <span className="max-[24rem]:hidden">
@@ -249,70 +310,84 @@ const Header = () => {
                   </Button>
                 )}
 
-                {
-                  isGame && (
-                    <Tooltip>
-                      <Tooltip.Trigger>
-                        <Button
-                          aria-label={isMuted ? 'Включить звук' : 'Выключить звук'}
-                          onPress={() => setIsMuted((prev) => !prev)}
-                          className="rounded-xl px-3 bg-bg-raised hover:bg-bg-subtle border border-border text-fg"
-                        >
-                          <AnimatePresence
-                            initial={false}
-                            mode='wait'
+                {isGame && (
+                  <div
+                    className="relative"
+                    onMouseEnter={openVolumePopover}
+                    onMouseLeave={scheduleCloseVolumePopover}
+                    onFocus={openVolumePopover}
+                    onBlur={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                        scheduleCloseVolumePopover()
+                      }
+                    }}
+                  >
+                    <Button
+                      aria-label={isMuted || volume === 0 ? 'Включить звук' : 'Выключить звук'}
+                      onPress={handleToggleMute}
+                      className="rounded-xl px-3 bg-bg-raised hover:bg-bg-subtle border border-border text-fg"
+                    >
+                      <AnimatePresence initial={false} mode="wait">
+                        {isMuted || volume === 0 ? (
+                          <motion.span
+                            className="text-status-danger"
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            transition={{ ease: 'easeInOut', duration: 0.1 }}
+                            key="off"
                           >
-                            {
-                              isMuted ? (
-                                <motion.span
-                                  className='text-red-500'
-                                  initial={{
-                                    scale: 0.9,
-                                    opacity: 0,
-                                  }}
-                                  animate={{
-                                    scale: 1,
-                                    opacity: 1,
-                                  }}
-                                  exit={{
-                                    scale: 0.9,
-                                    opacity: 0,
-                                  }}
-                                  transition={{ ease: 'easeInOut', duration: 0.1 }}
-                                  key={'off'}
-                                >
-                                  <HiSpeakerXMark />
-                                </motion.span>
-                              ) : (
-                                <motion.span
-                                  initial={{
-                                    scale: 0.9,
-                                    opacity: 0,
-                                  }}
-                                  animate={{
-                                    scale: 1,
-                                    opacity: 1,
-                                  }}
-                                  exit={{
-                                    scale: 0.9,
-                                    opacity: 0,
-                                  }}
-                                  transition={{ ease: 'easeInOut', duration: 0.1 }}
-                                  key={'on'}
-                                >
-                                  <HiSpeakerWave />
-                                </motion.span>
-                              )
-                            }
-                          </AnimatePresence>
-                        </Button>
-                      </Tooltip.Trigger>
-                      <Tooltip.Content offset={8} className={'text-muted'}>
-                        Звук
-                      </Tooltip.Content>
-                    </Tooltip>
-                  )
-                }
+                            <HiSpeakerXMark />
+                          </motion.span>
+                        ) : (
+                          <motion.span
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            transition={{ ease: 'easeInOut', duration: 0.1 }}
+                            key="on"
+                          >
+                            <HiSpeakerWave />
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
+                    </Button>
+
+                    <AnimatePresence>
+                      {isVolumeOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4, scale: 0.96 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                          transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                          className="absolute top-full right-0 pt-2 z-50"
+                        >
+                          <div className="bg-bg-ascend/80 backdrop-blur-2xl backdrop-saturate-150 border border-fg/12 rounded-2xl shadow-lg px-3.5 py-2.5 w-44">
+                            <div className="flex items-center justify-between text-xs mb-1.5">
+                              <span className="text-fg-muted font-medium">Громкость</span>
+                              <span className="font-code text-fg tabular-nums">
+                                {isMuted || volume === 0 ? 'Выкл' : `${volume}%`}
+                              </span>
+                            </div>
+                            <Slider
+                              aria-label="Громкость"
+                              minValue={0}
+                              maxValue={100}
+                              value={isMuted ? 0 : volume}
+                              onChange={handleVolumeChange}
+                              className="w-full"
+                            >
+                              <Slider.Track className="bg-fg/15">
+                                <Slider.Fill />
+                                <Slider.Thumb />
+                              </Slider.Track>
+                            </Slider>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )}
 
                 <Button
                   aria-label="Переключить тему"
@@ -359,6 +434,7 @@ const Header = () => {
       </AnimatePresence>
 
       {isSolidPage && <div aria-hidden="true" className="h-[73px] shrink-0" />}
+      <ActiveGame />
     </>
   )
 }

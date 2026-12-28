@@ -88,6 +88,7 @@ export interface CountdownPayload {
   totalRounds: number;
   phaseStartedAt: number;
   phaseEndsAt: number;
+  serverNow?: number;
   subjectName: string;
   categoryNumber: number;
   categoryName: string;
@@ -100,6 +101,7 @@ export interface QuestionPhasePayload {
   totalRounds: number;
   phaseStartedAt: number;
   phaseEndsAt: number;
+  serverNow?: number;
   timeLimitSec: number;
   question: PublicQuestionPayload;
 }
@@ -117,6 +119,7 @@ export interface MyAnswerState {
   cooldownUntil: number;
   isCorrect?: boolean;
   points?: number;
+  answerText?: string | null;
 }
 
 export type SubmitAnswerAck =
@@ -168,6 +171,7 @@ export interface RoundReviewPayload {
   totalRounds: number;
   phaseStartedAt: number;
   phaseEndsAt: number;
+  serverNow?: number;
   isLastRound: boolean;
   correctAnswers: string[];
   explanation: string | null;
@@ -202,6 +206,7 @@ export interface LiveRoomSyncPayload {
   totalRounds: number;
   phaseStartedAt: number;
   phaseEndsAt: number;
+  serverNow?: number;
   allowRetry: boolean;
   enableChat: boolean;
   countdown?: {
@@ -220,6 +225,7 @@ export interface LiveRoomSyncPayload {
       cooldownRemainingMs: number;
       isCorrect?: boolean;
       points?: number;
+      answerText?: string | null;
     } | null;
   };
   review?: RoundReviewPayload | null;

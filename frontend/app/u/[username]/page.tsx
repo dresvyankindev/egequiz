@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import { createStatsScaffold } from '../../lib/users'
 import { getPublicProfile, getUserProfile } from '../../lib/users.server'
 import UserProfileClient from './user-profile-client'
+import { ProfileSkeleton } from '../../components/profile/profile-skeleton'
 
 interface UserPageProps {
   params: Promise<{ username: string }>
@@ -20,7 +21,7 @@ export async function generateMetadata({
 
 export default function UserPage({ params }: UserPageProps) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ProfileSkeleton />}>
       <UserContent params={params} />
     </Suspense>
   )

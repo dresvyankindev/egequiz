@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
-import { useTheme } from 'next-themes';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { setCurrentGamePhase, type AuthMeUser } from '../lib/games';
+import { Button, Spinner } from '@heroui/react';
+import { BiSolidMessageSquareDetail } from 'react-icons/bi';
+import { useMobileKeyboardOpen } from '@/app/hooks/use-mobile-keyboard-open';
+import { setCurrentGamePhase, type AuthMeUser } from '@/app/lib/games';
 import type {
   ChatMessagePayload,
   CountdownPayload,
@@ -16,26 +17,18 @@ import type {
   RoundReviewPayload,
   SubmitAnswerAck,
   UpdateGameSettingsPayload,
-} from '../lib/socket';
-import LobbyClient from './lobby-client';
-import CountdownView from './countdown-view';
-import QuestionView from './question-view';
-import GameDrawer from './game-drawer';
-import ReportExerciseModal, {
+} from '@/app/lib/socket';
+import { CountdownView } from './countdown-view';
+import { GameDrawer, type DrawerTab } from './drawer/game-drawer';
+import { GameBackground } from './game-background';
+import { LobbyView } from './lobby/lobby-view';
+import { QuestionView } from './question/question-view';
+import {
+  ReportExerciseModal,
   type ReportTarget,
 } from './report-exercise-modal';
-import { GameResultsView, RoundReviewView } from './results-view';
-import { Button, Kbd } from '@heroui/react';
-import { BiSolidMessageSquareDetail } from 'react-icons/bi';
-import { useMobileKeyboardOpen } from './useMobileKeyboardOpen';
-
-const Background = dynamic(
-  () => import('@paper-design/shaders-react').then((b) => b.MeshGradient),
-  { ssr: false },
-);
-
-const DARK_COLORS = ['#0a0814', '#f4259c', '#2563eb', '#ff7b00'];
-const LIGHT_COLORS = ['#ffffff', '#e879f9', '#38bdf8', '#2dd4bf'];
+import { GameResultsView } from './results/game-results-view';
+import { RoundReviewView } from './review/round-review-view';
 
 export interface GameClientProps {
   room: RoomState;
@@ -61,7 +54,7 @@ export interface GameClientProps {
   onSendChatMessage: (text: string) => void;
 }
 
-const GameClient: React.FC<GameClientProps> = ({
+export const GameClient: React.FC<GameClientProps> = ({
   room,
   me,
   phase,
@@ -84,12 +77,48 @@ const GameClient: React.FC<GameClientProps> = ({
   onSubmitAnswer,
   onSendChatMessage,
 }) => {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === 'dark';
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('players');
+  const [seenMessageIds, setSeenMessageIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [reportedIds, setReportedIds] = useState<Set<number>>(() => new Set());
   const isKbdOpened = useMobileKeyboardOpen();
+
+  const markAllMessagesRead = useCallback(() => {
+    setSeenMessageIds((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const msg of chatMessages) {
+        if (!next.has(msg.id)) {
+          next.add(msg.id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [chatMessages]);
+
+  const handleDrawerOpenChange = useCallback(
+    (open: boolean) => {
+      if (drawerTab === 'chat') {
+        markAllMessagesRead();
+      }
+      setIsDrawerOpen(open);
+    },
+    [drawerTab, markAllMessagesRead],
+  );
+
+  const handleDrawerTabChange = useCallback(
+    (tab: DrawerTab) => {
+      if (drawerTab === 'chat' || tab === 'chat') {
+        markAllMessagesRead();
+      }
+      setDrawerTab(tab);
+    },
+    [drawerTab, markAllMessagesRead],
+  );
 
   useEffect(() => {
     setReportTarget(null);
@@ -101,30 +130,18 @@ const GameClient: React.FC<GameClientProps> = ({
     return () => setCurrentGamePhase(null);
   }, [phase]);
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (
-        e.code !== 'Tab' ||
-        e.repeat ||
-        e.altKey ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.shiftKey
-      ) {
-        return;
+  const isChatVisible = isDrawerOpen && drawerTab === 'chat';
+  const unreadCount = useMemo(() => {
+    if (isChatVisible) return 0;
+    let count = 0;
+    for (const msg of chatMessages) {
+      if (msg.userId === me?.id) continue;
+      if (!seenMessageIds.has(msg.id)) {
+        count += 1;
       }
-
-      if (document.querySelector('[data-slot="modal-dialog"]')) {
-        return;
-      }
-
-      e.preventDefault();
-      setIsDrawerOpen((prev) => !prev);
     }
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    return count;
+  }, [isChatVisible, chatMessages, me?.id, seenMessageIds]);
 
   const viewKey =
     phase === 'COUNTDOWN'
@@ -136,23 +153,26 @@ const GameClient: React.FC<GameClientProps> = ({
           : phase;
 
   return (
-    <main className="min-h-screen relative overflow-x-hidden">
-      <motion.div
-        className="fixed inset-0 pointer-events-none -z-5"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ ease: 'easeInOut', duration: 1 }}
-      >
-        <Background
-          className="w-full h-full"
-          colors={isDark ? DARK_COLORS : LIGHT_COLORS}
-          speed={phase === 'QUESTION' ? 0 : 0.6}
-          distortion={1}
-          swirl={1}
-          grainMixer={0}
-          grainOverlay={0}
-        />
-      </motion.div>
+    <main className="min-h-dvh relative overflow-x-hidden">
+      <GameBackground speed={phase === 'QUESTION' ? 0 : 0.6} />
+
+      <AnimatePresence>
+        {!isConnected && (
+          <motion.div
+            key="reconnecting-toast"
+            initial={{ opacity: 0, y: -12, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.95 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none fixed top-[78px] inset-x-0 z-30 flex justify-center px-4"
+          >
+            <div className="inline-flex items-center gap-2.5 rounded-full bg-bg-ascend/80 backdrop-blur-2xl backdrop-saturate-150 border border-status-warning/30 px-4 py-2 shadow-lg text-xs sm:text-sm font-medium text-fg">
+              <Spinner size="sm" />
+              <span>Переподключение…</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence mode="wait">
         {phase === 'WAITING' && (
@@ -167,7 +187,7 @@ const GameClient: React.FC<GameClientProps> = ({
               exit: { transition: { when: 'afterChildren' } },
             }}
           >
-            <LobbyClient
+            <LobbyView
               room={room}
               me={me}
               isHost={isHost}
@@ -269,7 +289,10 @@ const GameClient: React.FC<GameClientProps> = ({
 
       <GameDrawer
         isOpen={isDrawerOpen}
-        onOpenChange={setIsDrawerOpen}
+        onOpenChange={handleDrawerOpenChange}
+        activeTab={drawerTab}
+        onTabChange={handleDrawerTabChange}
+        unreadCount={unreadCount}
         room={room}
         me={me}
         phase={phase}
@@ -295,27 +318,25 @@ const GameClient: React.FC<GameClientProps> = ({
         }}
       />
 
-      {
-        !isKbdOpened && (
-          <div className="pointer-events-none fixed bottom-0 py-6 container inset-x-0 px-4 mx-auto flex justify-end z-100">
-            <Button
-              onClick={() => setIsDrawerOpen(p => !p)}
-              className={'pointer-events-auto py-3 sm:py-2 h-max items-center justify-center'}
-            >
-              <BiSolidMessageSquareDetail />
-              <span className='flex gap-2 items-center max-sm:hidden'>
-                Чат/игроки
-                <Kbd className='text-bg-ascend bg-fg-muted/25'>
-                  <Kbd.Abbr keyValue='tab' />
-                  <Kbd.Content className='text-xs font-code'>Tab</Kbd.Content>
-                </Kbd>
+      {!isKbdOpened && (
+        <div className="pointer-events-none fixed bottom-0 py-5 container inset-x-0 px-4 mx-auto flex justify-end z-30">
+          <Button
+            onPress={() => handleDrawerOpenChange(!isDrawerOpen)}
+            aria-label="Чат и игроки"
+            className="pointer-events-auto relative rounded-2xl bg-bg-ascend/75 hover:bg-bg-ascend/90 backdrop-blur-2xl backdrop-saturate-150 border border-fg/12 text-fg shadow-lg px-3.5 py-3 sm:py-2.5 h-max items-center justify-center gap-2"
+          >
+            <BiSolidMessageSquareDetail className="size-4.5 shrink-0" />
+            <span className="text-sm font-medium max-sm:hidden">
+              Чат и игроки
+            </span>
+            {unreadCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 sm:static sm:ml-0.5 min-w-5 h-5 px-1.5 rounded-full bg-status-danger text-white text-[11px] font-code font-semibold inline-flex items-center justify-center shadow-sm">
+                {unreadCount > 9 ? '9+' : unreadCount}
               </span>
-            </Button>
-          </div>
-        )
-      }
+            )}
+          </Button>
+        </div>
+      )}
     </main>
   );
 };
-
-export default GameClient;

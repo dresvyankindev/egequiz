@@ -25,6 +25,7 @@
   --status-warning-bg: #fef3dc;
   --status-danger: #dc2626;
   --status-danger-bg: #fdecec;
+  --status-danger-bg-hover: #f9dede;
 }
 
 :root[data-theme="dark"] {
@@ -50,6 +51,7 @@
   --status-warning-bg: #2e2211;
   --status-danger: #f87171;
   --status-danger-bg: #2e1619;
+  --status-danger-bg-hover: #3d1d21;
 }
 
 @theme inline {
@@ -80,6 +82,7 @@
   --color-status-warning-bg: var(--status-warning-bg);
   --color-status-danger: var(--status-danger);
   --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-danger-bg-hover: var(--status-danger-bg-hover);
 }
 
 @layer base {

@@ -1,6 +1,7 @@
 'use client'
 
 import { Button, Link } from '@heroui/react'
+import { useSearchParams } from 'next/navigation'
 import { useTransitionRouter } from 'next-transition-router'
 import { useState, type FormEvent } from 'react'
 import { BiArrowBack } from 'react-icons/bi'
@@ -15,6 +16,12 @@ type FieldName = 'username' | 'password'
 
 const LoginForm = () => {
   const router = useTransitionRouter()
+  const searchParams = useSearchParams()
+  const rawNext = searchParams.get('next')
+  const safeNext =
+    rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')
+      ? rawNext
+      : null
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
@@ -45,7 +52,7 @@ const LoginForm = () => {
         setRequestError(await authErrorMessage(response))
         return
       }
-      router.replace('/me')
+      router.replace(safeNext ?? '/me')
     } catch {
       setRequestError('Не удалось связаться с сервером. Попробуйте ещё раз.')
     } finally {

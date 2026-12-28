@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { notFound } from 'next/navigation';
-import type { AuthMeUser } from '../../lib/games';
+import type { AuthMeUser } from '@/app/lib/games';
 import type {
   ChatMessagePayload,
   CountdownPayload,
@@ -14,8 +14,8 @@ import type {
   RoundReviewPayload,
   SubmitAnswerAck,
   UpdateGameSettingsPayload,
-} from '../../lib/socket';
-import GameClient from '../game-client';
+} from '@/app/lib/socket';
+import { GameClient } from '../_components/game-client';
 
 const PHASES: GamePhase[] = [
   'WAITING',
@@ -157,6 +157,7 @@ export default function PlayPreviewPage() {
 
   const [phase, setPhase] = useState<GamePhase>('QUESTION');
   const [isHost, setIsHost] = useState(true);
+  const [isConnected, setIsConnected] = useState(true);
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [freezeTimer, setFreezeTimer] = useState(true);
   const [timerSeed, setTimerSeed] = useState(() => Date.now());
@@ -395,6 +396,7 @@ export default function PlayPreviewPage() {
         cooldownUntil: 0,
         isCorrect: room.allowRetry ? isCorrect : undefined,
         points: room.allowRetry ? points : undefined,
+        answerText: answer,
       });
       setAnsweredUserIds((prev) => (prev.includes(1) ? prev : [...prev, 1]));
       return {
@@ -411,6 +413,7 @@ export default function PlayPreviewPage() {
       cooldownUntil: Date.now() + 1_500,
       isCorrect: false,
       points: 0,
+      answerText: answer,
     });
     return {
       ok: true,
@@ -458,7 +461,7 @@ export default function PlayPreviewPage() {
         finished={finished}
         chatMessages={chatMessages}
         isHost={isHost}
-        isConnected={true}
+        isConnected={isConnected}
         isLeaving={false}
         isStarting={false}
         error={null}
@@ -480,7 +483,7 @@ export default function PlayPreviewPage() {
           <div className="bg-bg-ascend/90 backdrop-blur-xl border border-border rounded-2xl p-3 shadow-lg flex flex-col gap-2.5 max-w-[92vw]">
             <div className="flex items-center justify-between gap-4">
               <span className="text-xs font-code font-semibold text-fg-muted">
-                PLAY PREVIEW (DEV) · Tab = Drawer
+                PLAY PREVIEW (DEV)
               </span>
               <button
                 type="button"
@@ -515,6 +518,14 @@ export default function PlayPreviewPage() {
                 className="px-2 py-1 rounded-lg bg-bg-raised hover:bg-bg-subtle text-fg cursor-pointer"
               >
                 Роль: {isHost ? 'Хост' : 'Игрок'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsConnected((prev) => !prev)}
+                className="px-2 py-1 rounded-lg bg-bg-raised hover:bg-bg-subtle text-fg cursor-pointer"
+              >
+                Сеть: {isConnected ? 'Онлайн' : 'Реконнект'}
               </button>
 
               <button

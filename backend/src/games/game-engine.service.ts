@@ -77,6 +77,7 @@ export interface RoundReviewPayload {
   totalRounds: number;
   phaseStartedAt: number;
   phaseEndsAt: number;
+  serverNow?: number;
   isLastRound: boolean;
   correctAnswers: string[];
   explanation: string | null;
@@ -122,6 +123,7 @@ export interface LiveRoomState {
   totalRounds: number;
   phaseStartedAt: number;
   phaseEndsAt: number;
+  serverNow: number;
   allowRetry: boolean;
   enableChat: boolean;
   countdown?: {
@@ -140,6 +142,7 @@ export interface LiveRoomState {
       cooldownRemainingMs: number;
       isCorrect?: boolean;
       points?: number;
+      answerText?: string | null;
     } | null;
   };
   review?: RoundReviewPayload | null;
@@ -606,6 +609,7 @@ export class GameEngine implements OnModuleDestroy {
       totalRounds: room.rounds.length,
       phaseStartedAt: room.phaseStartedAt,
       phaseEndsAt: room.phaseEndsAt,
+      serverNow: now,
       subjectName: round.subjectName,
       categoryNumber: round.categoryNumber,
       categoryName: round.categoryName,
@@ -658,6 +662,7 @@ export class GameEngine implements OnModuleDestroy {
       totalRounds: room.rounds.length,
       phaseStartedAt: room.phaseStartedAt,
       phaseEndsAt: room.phaseEndsAt,
+      serverNow: now,
       timeLimitSec: round.timeLimitSec,
       question: this.toPublicQuestion(round),
     });
@@ -823,6 +828,7 @@ export class GameEngine implements OnModuleDestroy {
       totalRounds: room.rounds.length,
       phaseStartedAt: now,
       phaseEndsAt: now + REVIEW_DURATION_MS,
+      serverNow: now,
       isLastRound,
       correctAnswers: round.acceptedAnswers,
       explanation: round.explanation,
@@ -1083,6 +1089,8 @@ export class GameEngine implements OnModuleDestroy {
     const round = room.rounds[room.roundIndex];
     if (!round) return null;
 
+    const now = Date.now();
+
     const base: LiveRoomState = {
       phase: room.phase,
       roundIndex: room.roundIndex,
@@ -1090,6 +1098,7 @@ export class GameEngine implements OnModuleDestroy {
       totalRounds: room.rounds.length,
       phaseStartedAt: room.phaseStartedAt,
       phaseEndsAt: room.phaseEndsAt,
+      serverNow: now,
       allowRetry: room.allowRetry,
       enableChat: room.enableChat,
     };
@@ -1108,7 +1117,6 @@ export class GameEngine implements OnModuleDestroy {
     if (room.phase === 'QUESTION') {
       const answeredUserIds = this.getFinishedUserIds(room);
       const st = userId !== undefined ? room.answers.get(userId) : undefined;
-      const now = Date.now();
 
       return {
         ...base,
@@ -1126,6 +1134,7 @@ export class GameEngine implements OnModuleDestroy {
                   room.allowRetry && !st.finished
                     ? Math.max(0, RETRY_COOLDOWN_MS - (now - st.lastAttemptAt))
                     : 0,
+                answerText: st.answerText,
                 ...(room.allowRetry && st.finished
                   ? { isCorrect: st.isCorrect, points: st.points }
                   : {}),
@@ -1137,7 +1146,9 @@ export class GameEngine implements OnModuleDestroy {
 
     return {
       ...base,
-      review: room.lastReview,
+      review: room.lastReview
+        ? { ...room.lastReview, serverNow: now }
+        : null,
     };
   }
 }

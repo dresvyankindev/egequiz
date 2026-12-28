@@ -267,7 +267,7 @@ async function importSubjectFile(
       created++;
     }
 
-    await db.orm.public.ExerciseOption.where({ exerciseId }).delete();
+    await db.orm.public.ExerciseOption.where({ exerciseId }).deleteAndCount();
     for (let idx = 0; idx < item.options.length; idx++) {
       await db.orm.public.ExerciseOption.create({
         exerciseId,

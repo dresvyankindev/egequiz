@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import ProfileClient from './profile-client'
+import { ProfileSkeleton } from '../components/profile/profile-skeleton'
 import { createStatsScaffold } from '../lib/users'
 import { getUserProfile } from '../lib/users.server'
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ProfileSkeleton />}>
       <ProfileContent />
     </Suspense>
   )

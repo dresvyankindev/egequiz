@@ -8,7 +8,7 @@ export const google = localFont({
 })
 
 export const code = localFont({
-  src: './ubuntu-mono.ttf',
+  src: './ibm-plex-mono.ttf',
   weight: '400',
   variable: '--font-code',
   display: 'swap',

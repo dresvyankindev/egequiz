@@ -19,6 +19,7 @@ import { RiGameFill, RiGithubFill } from "react-icons/ri";
 import { pluralize } from "./lib/utils/pluralize";
 import { MdPerson, MdSchool } from "react-icons/md";
 import { OverviewStats } from "./lib/stats";
+import BetaTestModal from "./beta-test-modal";
 
 const SYMBOL_COUNT = 80;
 const MATH_SYMBOLS = ["1", "2", "x", "y", "z", "π", "√", "∑", "∞", "±", "×", "÷", "≥", "≠", "=", "∈"];
@@ -244,49 +245,70 @@ export function GameForm() {
           if (!open && !leaving) closeErrorModal()
         }}
       >
-        <Modal.Backdrop>
+        <Modal.Backdrop variant="blur" className="px-4">
           <Modal.Container placement="center">
-            <Modal.Dialog className="bg-bg-ascend border border-border p-0 rounded-3xl max-w-md w-full">
+            <Modal.Dialog className="bg-bg-ascend border border-border p-0 rounded-3xl max-w-md w-full shadow-xl overflow-hidden">
               <Modal.CloseTrigger />
-              <Modal.Header className="p-4">
-                {activeCode ? 'Вы уже в активной игре' : 'Ошибка'}
+
+              <Modal.Header className="items-center flex flex-col gap-3 text-center px-6 pt-6 justify-center">
+                <div
+                  className={
+                    activeCode
+                      ? 'size-12 rounded-2xl bg-status-warning-bg border border-status-warning/20 text-status-warning flex items-center justify-center'
+                      : 'size-12 rounded-2xl bg-status-danger-bg border border-status-danger/20 text-status-danger flex items-center justify-center'
+                  }
+                >
+                  {activeCode ? (
+                    <RiGameFill className="size-5" />
+                  ) : (
+                    <FaInfoCircle className="size-5" />
+                  )}
+                </div>
+                <span className="text-xl font-semibold text-fg">
+                  {activeCode ? 'Вы уже в активной игре' : 'Ошибка'}
+                </span>
               </Modal.Header>
-              <Modal.Body className="mt-2 px-4 text-sm text-fg-muted">
+
+              <Modal.Body className="text-center text-sm leading-relaxed text-fg-muted mt-2 px-6 pb-6">
                 {activeCode ? (
-                  <div className="flex gap-3 items-center justify-center">
+                  <div className="flex flex-col items-center gap-3">
                     <p>{errorMessage}</p>
-                    <span className="font-code font-semibold tracking-widest text-fg rounded-md bg-bg-raised border border-border px-2 py-0.5">
-                      {activeCode}
-                    </span>
+                    <div className="inline-flex items-center gap-2 rounded-xl bg-bg-raised/80 border border-border px-3 py-1.5">
+                      <span className="text-xs text-fg-muted">Комната</span>
+                      <span className="font-code text-sm font-semibold tracking-widest text-fg">
+                        {activeCode}
+                      </span>
+                    </div>
                   </div>
                 ) : (
                   <p>{errorMessage}</p>
                 )}
               </Modal.Body>
-              <Modal.Footer className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-0">
+
+              <Modal.Footer className="mt-0 px-4 py-5 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {activeCode ? (
                   <>
                     <Button
                       isDisabled={leaving}
-                      onPress={handleLeaveActiveGame}
-                      className="h-max rounded-none w-full py-2.5 gap-2 bg-red-900/25 text-red-500 hover:bg-red-900/35"
+                      onPress={handleContinueActiveGame}
+                      className="w-full h-11 rounded-xl text-sm font-medium gap-2 bg-accent text-accent-foreground hover:bg-accent-hover"
                     >
-                      <FaRightFromBracket className="text-sm" />
-                      <span>{leaving ? 'Выходим...' : 'Выйти'}</span>
+                      <FaPlay className="size-3" />
+                      <span>Продолжить</span>
                     </Button>
                     <Button
                       isDisabled={leaving}
-                      onPress={handleContinueActiveGame}
-                      className="h-max rounded-none w-full py-2.5 gap-2 bg-accent text-accent-foreground hover:bg-accent-hover"
+                      onPress={handleLeaveActiveGame}
+                      className="w-full h-11 rounded-xl text-sm font-medium gap-2 bg-status-danger-bg border border-status-danger/20 text-status-danger hover:bg-status-danger-bg-hover hover:border-status-danger/35"
                     >
-                      <FaPlay className="text-xs" />
-                      <span>Продолжить</span>
+                      <FaRightFromBracket className="size-3.5" />
+                      <span>{leaving ? 'Выходим…' : 'Выйти'}</span>
                     </Button>
                   </>
                 ) : (
                   <Button
                     onPress={closeErrorModal}
-                    className="w-full rounded-none h-max md:col-span-2 py-2.5 bg-bg-raised text-fg hover:bg-bg-subtle"
+                    className="w-full h-11 rounded-xl sm:col-span-2 text-sm font-medium bg-accent text-accent-foreground hover:bg-accent-hover"
                   >
                     Понятно
                   </Button>
@@ -474,7 +496,8 @@ export function GameForm() {
   )
 }
 
-export default function Home({ children, overview }: { children: ReactNode, overview: OverviewStats }) {
+export default function Home({ children, overview }: { children: ReactNode, overview: OverviewStats
+ }) {
   const [symbols, setSymbols] = useState<ReturnType<typeof createSymbols>>([]);
   const [mounted, setMounted] = useState(false);
   const [labelIndex, setLabelIndex] = useState(0);
@@ -519,6 +542,7 @@ export default function Home({ children, overview }: { children: ReactNode, over
 
   return (
     <main className="flex-1 relative flex flex-col justify-between overflow-x-clip font-sans">
+      <BetaTestModal />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none overflow-hidden font-math">
         {symbols.map((symbol) => (
           <motion.div
